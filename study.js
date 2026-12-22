@@ -139,6 +139,32 @@ function buildStudy(T, scene, invalidate) {
   box(walnut, 0, -19, -95, 112, 18, 2);
   box(linen, 0, 77, 0, 174, 2, 192);
 
+  // The door is centered on the wall behind the typist, opposite the window.
+  box(dark, 0, 12.5, 92.8, 37, 81, 1);
+  box(wood, 0, 12.3, 92, 35.8, 80.4, 1.4, 0.13);
+  for (const side of [-1, 1]) {
+    box(walnut, side * 19.6, 13.8, 92, 3, 83.6, 3.8, 0.24);
+    box(oak, side * 18.5, 13.6, 90, 1.1, 83.2, 1.15, 0.18);
+    for (const [y, h] of [
+      [-10, 25],
+      [18, 20],
+      [40, 13],
+    ]) {
+      box(walnut, side * 8.06, y, 91.25, 13.1, h, 0.44, 0.21);
+      box(oak, side * 8.06, y, 90.99, 12.32, h - 0.84, 0.46, 0.2);
+      box(wood, side * 8.06, y, 90.81, 11.32, h - 1.86, 0.5, 0.23);
+    }
+  }
+  box(walnut, 0, 54.5, 91.7, 42.3, 3.25, 4, 0.21);
+  box(oak, 0, 56.54, 91.32, 44, 1.14, 5, 0.18);
+  box(oak, 0, -27.76, 91.64, 36, 0.46, 4.85, 0.15);
+  box(brass, 15.65, 7.1, 90.95, 1.69, 6.48, 0.48, 0.23);
+  cylinder(brass, 15.65, 8.32, 90, 0.52, 1.72).rotation.x = half;
+  mesh(new T.SphereGeometry(1.14, 24, 16), brass, 15.65, 8.32, 88.87);
+  cylinder(dark, 15.65, 5.4, 90.66, 0.23, 0.16).rotation.x = half;
+  box(dark, 15.65, 5.03, 90.61, 0.2, 0.63, 0.1);
+  for (const y of [-19, 12, 43]) cylinder(brass, -17.96, y, 90.89, 0.23, 3.49);
+
   // Recessed timber window with a deep sill and a modest wooden cross.
   const snow = new T.MeshBasicMaterial({ map: texture('day') });
   texture('night');
@@ -155,8 +181,8 @@ function buildStudy(T, scene, invalidate) {
     box(frame, 0, 20 + 15 * s, -93, 109, 0.78, 2.3, 0.13);
   }
   box(wood, 0, -10.9, -91, 116, 1.95, 9, 0.32);
-  box(frame, 0, 61, -93, 1, 11, 1, 0.12);
-  box(frame, 0, 62.7, -93, 6.4, 1, 1, 0.12);
+  box(frame, 0, 64.65, -93, 0.83, 8.9, 1, 0.12);
+  box(frame, 0, 66, -93, 5.3, 0.83, 1, 0.12);
   const velvet = mat(0x243e38, 1);
   for (const side of [-1, 1]) {
     for (let i = 0; i < 7; i++) {
@@ -165,7 +191,10 @@ function buildStudy(T, scene, invalidate) {
     }
     cylinder(brass, 69 * side, 57, -87, 1.2, 1.6).rotation.z = half;
   }
-  for (const s of [-1, 1]) cylinder(brass, s * 59, 57, -87, 0.48, 20).rotation.z = half;
+  cylinder(brass, 0, 57, -87, 0.42, 138).rotation.z = half;
+  for (const side of [-1, 1])
+    for (let i = 0; i < 7; i++)
+      ring(brass, side * (55.6 + i * 2.3), 56.25, -87, 1.36, 0.102).rotation.set(0, half, 0);
   plane(mat(0xffffff, 0.98, 0, texture('rug')), 0, floor + 0.09, -52, 81, 57, -half);
   for (const side of [-1, 1])
     for (let i = 0; i < 90; i++) box(linen, side * 41, floor + 0.05, -80 + i * 0.63, 1.4, 0.05, 0.29);
@@ -200,7 +229,7 @@ function buildStudy(T, scene, invalidate) {
   shade(0, 0.015, 0, 16, 12, 0.89);
   shade(0, -27.84, -4, 72, 41);
   shade(21, -27.83, 22, 43, 42);
-  shade(-51, -27.85, -36, 60, 37);
+  shade(-71, -27.85, -45, 28, 57);
 
   // Stacked stationery with loose top sheets.
   shade(-11.8, 0.013, -0.45, 15, 17);
@@ -396,61 +425,79 @@ function buildStudy(T, scene, invalidate) {
   pillow.rotation.set(-0.42, 0.28, 0.17);
   shade(55, -27.8, -65, 53, 47, 0.94);
 
-  // Face-out editions arranged on two shelves amid rows of clothbound spines.
+  // Eight actual volumes. Only the top two shelves are occupied.
   const shelf = new T.Group();
   scene.add(shelf);
-  shelf.position.set(-51, 0, -36);
-  shelf.rotation.y = 0.72;
+  shelf.position.set(-71, 0, -45);
+  shelf.rotation.y = 1.28;
   const bookBox = (m, x, y, z, w, h, d, r) => box(m, x, y, z, w, h, d, r, shelf);
   bookBox(dark, 0, 6, -5, 41, 68, 1);
   for (const s of [-1, 1]) {
     bookBox(walnut, s * 20, 6, 0, 1.4, 68, 12, 0.14);
     bookBox(oak, s * 19.98, 6, 6, 1.84, 68, 1.4, 0.25);
+    // Paneled cabinet below the open shelves.
+    bookBox(walnut, s * 9.5, -15.2, 5.4, 18.83, 19.9, 1, 0.12);
+    bookBox(oak, s * 9.5, -15.2, 5.91, 15.4, 16.5, 0.25, 0.11);
+    bookBox(walnut, s * 9.5, -15.2, 6.06, 14.6, 15.7, 0.22, 0.09);
+    cylinder(brass, s * 1.7, -10, 6.35, 0.43, 0.77, shelf).rotation.x = half;
   }
   bookBox(wood, 0, 40, 0, 44, 2.6, 14, 0.46);
   bookBox(wood, 0, -26.9, 0, 43, 2, 13, 0.33);
-  const cloth = [0x79322e, 0x395955, 0xb58a4d, 0x2a323c, 0xb7aa87, 0x56452e, 0x662c3b].map((c) => mat(c));
-  const editions = [
-    '9780143107637',
-    '9780241655566',
-    '9780141199610',
-    '9780241265543',
-    '9780141441849',
-    '9780679731726',
-    '9781400077304',
-    '9780880641210',
-  ];
-  for (let row = 0; row < 6; row++) {
+  for (let row = 2; row < 6; row++) {
     const y = -25.6 + row * 10.8;
     bookBox(walnut, 0, y, 0, 40, 0.92, 12, 0.16);
     bookBox(wood, 0, y, 6, 39, 0.97, 0.5, 0.12);
-    const display = row === 3 || row === 4;
-    for (let j = 0; j < 30; j++) {
-      const x = -18.1 + j * 1.25;
-      const h = 7.6 + 1.35 * Math.sin(23 * j + row * 8);
-      const z = (display ? -1.4 : 1.38) + Math.sin(j * 3.52 + row) * 0.43;
-      const m = cloth[Math.floor(Math.abs(Math.sin(34 * j + row * 23)) * 73) % cloth.length];
-      bookBox(m, x, y + 0.45 + h / 2, z, 1.18, h, 5.65, 0.09);
-      if (!display) {
-        for (const dy of [1, h - 1.1, h - 1.47]) bookBox(brass, x, y + dy, z + 2.84, 1.14, 0.075, 0.04);
-        bookBox(dark, x, y + h - 0.75 - 1.72, z + 2.84, 0.92, 1.37, 0.04);
-        for (let n = 0; n < 3; n++)
-          bookBox(brass, x, y + h - 2.22 - 0.22 * n, z + 2.87, 0.58, 0.048, 0.03);
-      }
-    }
-    if (display)
-      for (let i = 0; i < 4; i++) {
-        const index = (4 - row) * 4 + i;
-        const w = [6, 5.6, 5.92, 5.88, 5.86, 5.84, 5.96, 5.9][index];
-        const x = (i - 1.5) * 9.05;
-        bookBox(cloth[index % 7], x, y + 4.96, 4, w, 9, 1.8, 0.1);
-        const jacket = mat(0xffffff, 0.82, 0, texture(editions[index]));
-        jacket.emissive.set(0x686460);
-        jacket.emissiveMap = jacket.map;
-        mesh(new T.PlaneGeometry(w, 9), jacket, x, y + 4.96, 4.92, shelf);
-      }
   }
-  // Combine the many small bindings by material so an orbit stays fluid.
+  // ISBN, spine, casing, height, thickness, shelf position, turn.
+  const editions = [
+    ['9780143107637', 'Crime and Punishment', 0x712f25, 8.2, 1.65, -15, 0.07],
+    ['9780241655566', 'The Brothers Karamazov', 0x312f30, 8.6, 2.05, -12.96, 0.12],
+    ['9780141199610', 'Anna Karenina', 0x5b182e, 8.3, 1.88, 3, -0.34],
+    ['9780241265543', 'War and Peace', 0x283234, 8.55, 2.44, 11, 0.49],
+    ['9780141441849', 'The Good Soldier', 0x193935, 7.7, 0.85, -10, 0.46],
+    ['9780679731726', 'The Remains of the Day', 0x513d29, 7.9, 0.91, -3.4, -0.08],
+    ['9781400077304', 'Titan', 0x254336, 9.1, 1.83, 10.45, 0.1],
+    ['9780880641210', 'Architects of Fortune', 0x8a5639, 8.87, 1.36, 12.32, 0.13],
+  ];
+  const pageBlock = mat(0xd7c6a4);
+  editions.forEach(([isbn, title, color, h, t, x, turn], i) => {
+    const cover = texture(isbn);
+    const depth = h * [0.667, 0.622, 0.658, 0.653, 0.651, 0.649, 0.662, 0.656][i];
+    const volume = new T.Group();
+    volume.name = title;
+    volume.position.set(x, (i < 4 ? 28.4 : 17.6) + 0.46, 1.1 + (i % 3) * 0.38);
+    volume.rotation.y = turn;
+    shelf.add(volume);
+    const cloth = mat(color, 0.85);
+    box(pageBlock, 0, h / 2, 0, t - 0.12, h - 0.15, depth - 0.19, 0.04, volume);
+    for (const side of [-1, 1])
+      box(cloth, side * (t / 2 - 0.038), h / 2, 0, 0.076, h, depth, 0.035, volume);
+    const jacket = mat(0xffffff, 0.85, 0, cover);
+    mesh(new T.PlaneGeometry(depth, h), jacket, t / 2 + 0.005, h / 2, 0, volume).rotation.y = half;
+    box(cloth, 0, h / 2, depth / 2 - 0.045, t, h, 0.19, 0.085, volume);
+    const spine = painted(144, 768, (c, w, h) => {
+      c.fillStyle = '#' + color.toString(16).padStart(6, '0');
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = '#e3c987';
+      for (const y of [28, 36, h - 60, h - 52]) c.fillRect(7, y, w - 14, 3);
+      c.translate(w / 2, h / 2 - 10);
+      c.rotate(half);
+      c.textBaseline = 'middle';
+      c.textAlign = 'center';
+      c.font = 'bold ' + Math.min(52, 340 / t / 6) + 'px Georgia';
+      c.fillText(title, 0, 0, h - 156);
+    });
+    mesh(
+      new T.PlaneGeometry(t - 0.13, h - 0.12),
+      mat(0xffffff, 0.87, 0, spine),
+      0,
+      h / 2,
+      depth / 2 + 0.055,
+      volume,
+    );
+  });
+
+  // Batch static geometry by material.
   function batch(parent, objects) {
     const groups = new Map();
     for (const o of objects) {
@@ -471,9 +518,12 @@ function buildStudy(T, scene, invalidate) {
       parent.add(combined);
     }
   }
-  batch(shelf, [...shelf.children]);
+  batch(
+    shelf,
+    shelf.children.filter((child) => child.isMesh),
+  );
 
-  makeMug({ T, mesh, painted, mat, lathe, cylinder, curve, shade, texture });
+  makeMug({ T, mesh, painted, mat, lathe, cylinder, curve, shade });
   batch(scene, stack);
   const sky = new T.HemisphereLight(0xfff9ef, 0x96705a, 1);
   const key = new T.DirectionalLight(0xfff6e6, 1);

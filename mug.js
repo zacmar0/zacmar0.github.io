@@ -1,9 +1,9 @@
 // West Elm Holiday Skier stoneware, E2984. Draw the wrap in cylindrical
 // coordinates, with a separate cabin and fir just below the inside rim.
-function makeMug({ T, mesh, painted, mat, lathe, cylinder, curve, shade, texture }) {
+function makeMug({ T, mesh, painted, mat, lathe, cylinder, curve, shade }) {
   const x = 10.38,
     z = -4.58;
-  const glaze = mat(0xfff8e9, 0.21),
+  const glaze = mat(0xfcf8ed, 0.25),
     biscuit = mat(0x967451, 0.87);
   shade(x, 0.018, z, 7.5, 6.5, 0.8);
   cylinder(biscuit, x, 0.11, z, 1.6, 0.22);
@@ -58,6 +58,14 @@ function makeMug({ T, mesh, painted, mat, lathe, cylinder, curve, shade, texture
             a = -114 + j * 14;
           shape('#27341c', 0, a, -f, a + 31, -f * 0.4, a + 28, 0, a + 35, f * 0.37, a + 29, f, a + 32);
         }
+        for (let j = 0; j < 8; j++) {
+          const a = -107 + j * 11;
+          for (const s of [-1, 1]) {
+            const reach = s * (9 + j * 2.38);
+            line('#314121', 2.3, 0, a, reach * 0.58, a + 16, reach, a + 22);
+            line('#28321d', 1.8, 0, a, reach * 0.36, a + 14, reach * 0.65, a + 24);
+          }
+        }
         c.restore();
       }
       function cabin(x, y, col) {
@@ -68,6 +76,7 @@ function makeMug({ T, mesh, painted, mat, lathe, cylinder, curve, shade, texture
         line('#c0dae4', 6, -53, -63, -14, -96, 53, -60);
         c.fillStyle = '#282323';
         c.fillRect(-24, -32, 13, 33);
+        c.fillStyle = inside ? '#282323' : '#ffcd67';
         c.fillRect(-5, -68, 21, 23);
         line('#fff5be', 2, -5, -68, 16, -68, 16, -45, -5, -45, -5, -68);
         line('#fff5be', 2, -5, -56, 16, -56);
@@ -96,16 +105,22 @@ function makeMug({ T, mesh, painted, mat, lathe, cylinder, curve, shade, texture
       }
       if (inside) {
         for (const offset of [0, w]) {
-          cabin(offset - 42, 95, '#802349');
-          tree(offset + 18, 93, 0.87);
+          c.save();
+          c.translate(offset, 112);
+          c.scale(-0.84, 0.74);
+          cabin(-24, 0, '#802349');
+          tree(43, -3, 1.03);
+          c.restore();
         }
         return;
       }
+      c.lineJoin = 'round';
+      c.lineCap = 'round';
       c.strokeStyle = '#c8c0b1';
       c.lineWidth = 3;
       c.beginPath();
-      c.moveTo(975, 8);
-      c.bezierCurveTo(1286, 31, 782, 107, 941, 200);
+      c.moveTo(975, 26);
+      c.bezierCurveTo(1286, 32, 782, 107, 941, 200);
       c.bezierCurveTo(1040, 254, 1433, 223, 1060, 493);
       c.stroke();
       skier(1024, 77, '#182337', -0.33);
@@ -122,13 +137,19 @@ function makeMug({ T, mesh, painted, mat, lathe, cylinder, curve, shade, texture
       tree(1244, 342, 0.89);
       tree(1380, 355, 1.45);
       skier(1117, 431, '#8a2141', 0.26);
-      skier(1484, 91, '#345239', -0.38);
-      for (const p of [570, 1530, 1760, 268]) {
+      skier(1434, 81, '#345239', -0.38);
+      // Leave space for the handle attachments around three quarters of the wrap.
+      for (const p of [570, 1760, 268]) {
         tree(p, 215, 1.34);
         tree(p + 38, 244, 1.1);
         tree(p - 32, 233, 0.64);
         skier(p + 123, 324, '#872536', 0.3);
         skier(p - 82, 106, '#142e36', -0.36);
+      }
+      for (const offset of [0, w]) {
+        cabin(offset, 305, '#882657');
+        tree(offset + 59, 301, 1.26);
+        tree(offset - 67, 309, 0.84);
       }
       for (const dx of [0, 43]) {
         line('#bd9062', 9, 680 + dx, 73, 701 + dx, 78, 710 + dx, 59);
@@ -138,8 +159,14 @@ function makeMug({ T, mesh, painted, mat, lathe, cylinder, curve, shade, texture
       for (const xx of [908, 917]) line('#861349', 5, xx, 473, xx + 14, 408, xx + 20, 404);
       for (const xx of [760, 835]) {
         line('#633a24', 2, xx - 25, 387, xx + 24, 393, xx + 29, 389);
-        line('#21212c', 5, xx + 8, 366, xx - 7, 370, xx - 18, 380);
-        line('#73213f', 9, xx + 8, 366, xx - 2, 380);
+        line('#633a24', 2, xx - 14, 388, xx - 14, 383, xx + 13, 386, xx + 13, 392);
+        line('#21212c', 6, xx - 7, 379, xx + 6, 373, xx + 16, 386);
+        line('#73213f', 10, xx - 10, 364, xx - 7, 379);
+        line('#21212c', 4, xx - 9, 366, xx, 373, xx + 9, 369);
+        c.fillStyle = '#21212c';
+        c.beginPath();
+        c.arc(xx - 11, 355, 6, 0, Math.PI * 2);
+        c.fill();
       }
     });
   }
@@ -153,28 +180,10 @@ function makeMug({ T, mesh, painted, mat, lathe, cylinder, curve, shade, texture
       g.attributes.uv.setXY(i, u, g.attributes.position.getY(i) / 3.51);
     }
 
-    const m = mat(0xffffff, 0.28, 0, art(inner));
-    mesh(g, m, x, 0, z).rotation.y = Math.PI;
-    if (inner) return;
-
-    // Project West Elm's photo onto the photographed face only. The back
-    // and the area beneath the handle continue in the drawn pattern.
-    const front = new T.LatheGeometry(
-      profile.slice(1).map(([r, y]) => new T.Vector2(r + 0.004, y)),
-      64,
-      -1.06,
-      2.12,
-    );
-    const uv = front.attributes.uv,
-      pos = front.attributes.position;
-    for (let i = 0; i < uv.count; i++) {
-      const h = pos.getY(i),
-        depth = pos.getZ(i);
-      const px = 525 + pos.getX(i) * (155 + h * 3.65);
-      const py = 351 + (3.425 - h) * 121 + depth * (75 + 5 * (3.425 - h));
-      uv.setXY(i, px / 960, 1 - Math.min(882, py) / 960);
-    }
-    mesh(front, mat(0xffffff, 0.35, 0, texture('skier')), x, 0, z);
+    // One continuous glaze. Filtering across the UV join samples the opposite edge.
+    const pattern = art(inner);
+    pattern.wrapS = T.RepeatWrapping;
+    mesh(g, mat(0xffffff, 0.25, 0, pattern), x, 0, z).rotation.y = Math.PI;
   }
   wrap(false, [
     [0, 0.17],

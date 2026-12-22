@@ -11,7 +11,8 @@ stills in `views/`. Orbit and zoom require a working 3D renderer.
 
 - **Page** shows the readable homepage with working links. **Esc** returns here.
 - **Desk** frames the Underwood No. 5. Drag to orbit or use the arrow keys.
-- **Study** pulls back to the window. **Books** shows the eight featured editions.
+- **Study** pulls back to the window. Drag horizontally to turn around and see the door.
+- **Books** faces the two upper shelves. Drag to see the covers from an angle.
 - Scroll, pinch or use + and − to zoom. Shift-drag or slide two fingers to pan.
 - The sun menu offers **Local sun**, **Day** and **Night**. The latter two preview
   the lighting until the next reload.
@@ -31,10 +32,11 @@ give approximate sunrise and sunset, checked every 30 seconds and on tab return.
 - `study.js` builds the room and lighting. The original generated outdoor images
   draw on Gustaf Fjaestad's [Winter Landscape](https://www.sothebys.com/en/auctions/ecatalogue/2013/european-paintings-l13102/lot.81.html)
   and Maxfield Parrish's [North Pasture: Winter](https://www.christies.com/en/lot/lot-6420110).
-  The mahogany and Persian rug textures are also generated.
+  The daytime view uses the night scene as its reference to keep the cabin,
+  fence and trees in place. The mahogany and Persian rug textures are also generated.
 - `mug.js` models the [West Elm Holiday Skier stoneware mug, E2984](https://www.westelm.co.uk/holiday-skiier-mugs-e2984).
-  Its front uses [West Elm's product photo](https://www.westelm.co.uk/site/WE/Product%20Images/holiday-skiier-mugs-e2984-202533-0019-st-jude-holiday-skier-stoneware-mug-z.jpg).
-  The hidden side, handle, inner decoration and dimensions are approximations.
+  Its continuous hand-drawn wrap is based on [West Elm's product photo](https://www.westelm.co.uk/site/WE/Product%20Images/holiday-skiier-mugs-e2984-202533-0019-st-jude-holiday-skier-stoneware-mug-z.jpg).
+  The artwork and dimensions are approximations.
 - `study.css` uses [1942 Report](https://www.1001fonts.com/1942-report-font.html)
   for headings and [Kingthings Trypewriter 2](https://www.1001fonts.com/kingthings-trypewriter-2-font.html)
   for body text. Font license notices are in their respective directories.
@@ -43,10 +45,9 @@ give approximate sunrise and sunset, checked every 30 seconds and on tab return.
 
 ## Cover artwork
 
-The featured front covers are keyed by ISBN in `textures.js`. JPEGs are embedded
+The eight front covers are keyed by ISBN in `textures.js`. JPEGs are embedded
 as data URLs so WebGL can load them even when opened directly from disk. The
-other spines are decorative. Cover art and product photography belong to their
-respective owners.
+spines are drawn with the corresponding titles. Cover art belongs to its respective owners.
 
 | Title | Author | Edition and cover |
 | --- | --- | --- |

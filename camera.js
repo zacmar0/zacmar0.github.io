@@ -20,7 +20,7 @@
     } else {
       page.hidden = name !== 'page';
       preview.hidden = !page.hidden;
-      if (page.hidden) preview.src = 'views/' + (day ? 'day' : 'night') + '-' + name + '.jpg';
+      if (page.hidden) preview.src = 'views/' + (day ? 'day' : 'night') + '-' + name + '.jpg?v=6';
       window.scrollTo(0, 0);
     }
   }
@@ -201,7 +201,7 @@
           pitch: 0.487,
           zoom: fit(width < height ? 145 : 162, 133),
         },
-        books: { x: -48, y: 17, z: -32.5, distance: 40, yaw: 0.72, pitch: 0, zoom: fit(44, 31) },
+        books: { x: -68.2, y: 27, z: -44.1, distance: 40, yaw: 1.28, pitch: 0.045, zoom: fit(45, 32) },
       };
       renderer.shadowMap.needsUpdate = true;
       reset(view, true);
@@ -326,9 +326,14 @@
         mode('desk');
         Object.assign(goal, poses.desk, { yaw: 0 });
       }
+      const previousYaw = goal.yaw;
       goal.yaw -= dx;
-      if (view === 'room') goal.yaw = clamp(goal.yaw, -0.7, 0.7);
-      if (view === 'books') goal.yaw = clamp(goal.yaw, -0.3, 1.8);
+      // Move the focus around the desk without losing the visitor's pan offset.
+      if (view === 'room') {
+        goal.x += 21 * (Math.sin(previousYaw) - Math.sin(goal.yaw));
+        goal.z += 24 * (Math.cos(previousYaw) - Math.cos(goal.yaw));
+      }
+      if (view === 'books') goal.yaw = clamp(goal.yaw, 0.25, 2.45);
       goal.pitch = clamp(goal.pitch + dy, view === 'room' ? 0.3 : 0, view === 'room' ? 0.525 : 1.44);
       requestDraw();
     }
