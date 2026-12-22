@@ -14,14 +14,54 @@ function buildStudy(T, scene, invalidate) {
   }
   const mat = (color, roughness = 0.72, metalness = 0, map = null) =>
     new T.MeshStandardMaterial({ color, roughness, metalness, map });
-  const wood = mat(0xc5b49d, 0.49, 0, texture('wood'));
-  const walnut = mat(0x836f65, 0.55, 0, texture('wood'));
-  const oak = mat(0x5b3321);
+  // Fine grain over broad changes in tone, shared by plaster and upholstery.
+  function grain(size, layers) {
+    return painted(size, size, (c, w, h) => {
+      c.fillStyle = '#ececec';
+      c.fillRect(0, 0, w, h);
+      const sample = document.createElement('canvas');
+      for (const [n, amount] of layers) {
+        sample.width = sample.height = n;
+        const ctx = sample.getContext('2d');
+        const image = ctx.createImageData(n, n);
+        for (let i = 0; i < image.data.length; i += 4) {
+          const value = Math.random() * 255;
+          image.data[i] = image.data[i + 1] = image.data[i + 2] = value;
+          image.data[i + 3] = 255;
+        }
+        ctx.putImageData(image, 0, 0);
+        c.globalAlpha = amount;
+        c.drawImage(sample, 0, 0, w, h);
+      }
+    });
+  }
+  const plaster = grain(512, [
+    [9, 0.074],
+    [39, 0.052],
+    [512, 0.12],
+  ]);
+  const pebbled = grain(512, [
+    [7, 0.08],
+    [96, 0.12],
+    [512, 0.21],
+  ]);
+  const wood = mat(0xcdb99e, 0.64, 0, texture('wood'));
+  const walnut = mat(0x8d806f, 0.58, 0, texture('wood'));
+  const oak = mat(0x735d43, 0.56, 0, texture('wood'));
+  for (const timber of [wood, walnut, oak]) {
+    timber.bumpMap = timber.map;
+    timber.bumpScale = 0.028;
+  }
   const dark = mat(0x261510);
   const brass = mat(0xc29853, 0.32, 0.75);
   const linen = mat(0xeee3ce);
-  const wall = mat(0x778674);
-  const leather = mat(0x181716, 0.41);
+  const wall = mat(0x9fac92, 0.94, 0, plaster);
+  wall.bumpMap = plaster;
+  wall.bumpScale = 0.09;
+  const windowWall = wall.clone();
+  const leather = mat(0x24201e, 0.37, 0, pebbled);
+  leather.bumpMap = pebbled;
+  leather.bumpScale = 0.052;
   const stack = [];
   const deskChair = new T.Group();
   scene.add(deskChair);
@@ -34,14 +74,29 @@ function buildStudy(T, scene, invalidate) {
     return obj;
   }
   function box(m, x, y, z, w, h, d, r = 0, parent) {
-    return mesh(
-      r ? new T.RoundedBoxGeometry(w, h, d, r > 1 ? 4 : 2, r) : new T.BoxGeometry(w, h, d),
-      m,
-      x,
-      y,
-      z,
-      parent,
-    );
+    const g = r ? new T.RoundedBoxGeometry(w, h, d, r > 1 ? 4 : 2, r) : new T.BoxGeometry(w, h, d);
+    // Orient grain along each board. Sample different regions for adjacent boards.
+    if (m.map === maps.wood && !m.aoMap) {
+      const { position, normal, uv } = g.attributes;
+      const ox = 0.5 + 0.42 * Math.sin(x * 0.76 + y * 1.67 + z * 2.1);
+      const oy = 0.5 + 0.42 * Math.cos(x * 1.23 - y * 0.99 + z * 1.93);
+      for (let i = 0; i < position.count; i++) {
+        const face = Math.abs(normal.getX(i)) > 0.65;
+        const top = Math.abs(normal.getY(i)) > 0.65;
+        let u = face ? position.getZ(i) : position.getX(i);
+        let v = top ? position.getZ(i) : position.getY(i);
+        let a = face ? d : w,
+          b = top ? d : h;
+        if (b > a) {
+          [u, v] = [v, u];
+          [a, b] = [b, a];
+        }
+        const du = Math.min(1, a / 58),
+          dv = Math.min(1, b / 28);
+        uv.setXY(i, (u / a + 0.5) * du + ox * (1 - du), (v / b + 0.5) * dv + oy * (1 - dv));
+      }
+    }
+    return mesh(g, m, x, y, z, parent);
   }
   function plane(m, x, y, z, w, h, tilt = 0) {
     const p = mesh(new T.PlaneGeometry(w, h), m, x, y, z);
@@ -88,7 +143,7 @@ function buildStudy(T, scene, invalidate) {
     t.anisotropy = 8;
     return t;
   }
-  // Contact shadows supplement the close-range directional shadow map.
+  // Soft contact shadows complement the light coming through the window.
   const pool = painted(128, 128, (c) => {
     const g = c.createRadialGradient(64, 64, 2, 64, 64, 64);
     g.addColorStop(0, '#000');
@@ -105,6 +160,25 @@ function buildStudy(T, scene, invalidate) {
   // Paneled room and parquet boards.
   const floor = -28;
   const parquet = mat(0xad937c, 0.57, 0, texture('wood'));
+  // Soft contact along the baseboards and corners.
+  function edgeFade(inset, color, background) {
+    return painted(256, 256, (c, w, h) => {
+      if (background) {
+        c.fillStyle = background;
+        c.fillRect(0, 0, w, h);
+      }
+      for (const vertical of [true, false]) {
+        const g = c.createLinearGradient(0, 0, vertical ? 0 : w, vertical ? h : 0);
+        g.addColorStop(0, color);
+        g.addColorStop(inset, '#0000');
+        g.addColorStop(1 - inset, '#0000');
+        g.addColorStop(1, color);
+        c.fillStyle = g;
+        c.fillRect(0, 0, w, h);
+      }
+    });
+  }
+  wall.aoMap = edgeFade(0.098, '#000b', '#fff');
   const floorEdge = mat(0x321d13);
   box(floorEdge, 0, floor - 0.69, 0, 176, 0.9, 192);
   for (let i = 0; i < 32; i++) {
@@ -127,15 +201,24 @@ function buildStudy(T, scene, invalidate) {
     box(oak, 85.6 * s, 7, 0, 2, 2, 191, 0.25);
     box(walnut, 85.6 * s, -26, 0, 2, 4, 191);
     for (let k = -82; k <= 82; k += 14) box(oak, s * 85.4, -11, k, 1, 34, 1.5);
-    box(wall, 71 * s, 24, -95, 32, 106, 2);
+    box(windowWall, 71 * s, 24, -95, 32, 106, 2);
     box(walnut, 71 * s, -11, -93.8, 32, 34, 1);
     box(oak, 71 * s, 6, -93, 32, 1, 1);
     box(walnut, 0, 73, s * 92, 173, 4, 5, 0.7);
     box(walnut, 84 * s, 73, 0, 5, 4, 184, 0.7);
   }
+  // Return the chair rail along the door wall.
+  for (const s of [-1, 1]) {
+    box(oak, s * 53, 6, 93, 64, 2, 2, 0.19);
+    box(walnut, s * 53, -26, 93, 64, 4, 2, 0.25);
+    for (let i = 0; i < 4; i++) box(oak, s * (25 + i * 16), -11, 93, 1.5, 34, 1.5, 0.13);
+    box(oak, 85 * s, 8.1, 0, 2.3, 0.52, 191, 0.2);
+    box(oak, 84 * s, 70.4, 0, 5.2, 1, 186, 0.31);
+    box(oak, 0, 70.4, 92 * s, 172, 1, 5.2, 0.31);
+  }
   box(wall, 0, 24, 95, 174, 106, 2);
   box(walnut, 0, -12, 93.7, 174, 34, 1);
-  box(wall, 0, 64, -95, 112, 26, 2);
+  box(windowWall, 0, 64, -95, 112, 26, 2);
   box(walnut, 0, -19, -95, 112, 18, 2);
   box(linen, 0, 77, 0, 174, 2, 192);
 
@@ -168,8 +251,8 @@ function buildStudy(T, scene, invalidate) {
   // Recessed timber window with a deep sill and a modest wooden cross.
   const snow = new T.MeshBasicMaterial({ map: texture('day') });
   texture('night');
-  plane(snow, 0, 19, -97, 117, 72);
-  const frame = mat(0x533225, 0.5);
+  plane(snow, 0, 19, -97, 117, 72).castShadow = false;
+  const frame = mat(0xa9866b, 0.56, 0, texture('wood'));
   // Mouldings sit outside the light opening.
   for (const y of [-23, -20, -14]) box(oak, 0, y, -93, 111, 0.55, 0.9);
   for (let i = -5; i <= 5; i++) box(oak, i * 10, -17, -93, 0.77, 5.5, 0.94);
@@ -183,23 +266,53 @@ function buildStudy(T, scene, invalidate) {
   box(wood, 0, -10.9, -91, 116, 1.95, 9, 0.32);
   box(frame, 0, 64.65, -93, 0.83, 8.9, 1, 0.12);
   box(frame, 0, 66, -93, 5.3, 0.83, 1, 0.12);
-  const velvet = mat(0x243e38, 1);
+  // Continuous hanging cloth. Pleats widen towards the hem and flatten at the rings.
+  const velvet = mat(0x204234, 0.96, 0, plaster);
+  velvet.side = T.DoubleSide;
+  velvet.vertexColors = true;
   for (const side of [-1, 1]) {
-    for (let i = 0; i < 7; i++) {
-      const fold = box(velvet, side * (56.5 + i * 2.3), 15, -87 + (i % 2) * 1.45, 3.4, 81, 3.5, 1.55);
-      fold.rotation.z = 0.023 * side;
+    const drape = new T.PlaneGeometry(1, 1, 150, 32);
+    const { position, uv } = drape.attributes;
+    const colors = [];
+    for (let i = 0; i < position.count; i++) {
+      const u = uv.getX(i),
+        v = 1 - uv.getY(i);
+      const a = u * Math.PI * 14 + 0.26 * Math.sin(u * 15 + v * 5) * v;
+      const fold = Math.cos(a);
+      const x = 54.4 + u * 16.1 + (u - 0.36) * 6 * v * v + 0.23 * Math.sin(4 * v + u * 9);
+      const y = 55.58 - v * 82.18 - (1 - v) * 0.44 * fold + v * 0.55 * Math.sin(u * 19);
+      const z = -87 + (0.94 + v * 0.78) * fold + 0.25 * Math.sin(2 * a) + 4 * v;
+      position.setXYZ(i, x * side, y, z);
+      const tone = (0.74 + 0.26 * fold) * (v > 0.956 ? 0.78 : 1);
+      colors.push(tone, tone, tone);
     }
-    cylinder(brass, 69 * side, 57, -87, 1.2, 1.6).rotation.z = half;
-  }
-  cylinder(brass, 0, 57, -87, 0.42, 138).rotation.z = half;
-  for (const side of [-1, 1])
+    drape.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+    drape.computeVertexNormals();
+    mesh(drape, velvet, 0, 0, 0);
+    cylinder(brass, 70 * side, 57, -87, 0.74, 1.46).rotation.z = half;
+    mesh(new T.SphereGeometry(1.14, 24, 12), brass, side * 71.28, 57, -87);
+    cylinder(brass, side * 52, 56.5, -90.5, 0.24, 7).rotation.x = half;
+    cylinder(brass, side * 52, 56.5, -93.6, 1, 0.6).rotation.x = half;
     for (let i = 0; i < 7; i++)
-      ring(brass, side * (55.6 + i * 2.3), 56.25, -87, 1.36, 0.102).rotation.set(0, half, 0);
+      ring(brass, side * (55.55 + i * 2.3), 56.25, -87, 1.36, 0.102).rotation.set(0, half, 0);
+  }
+  cylinder(brass, 0, 57, -87, 0.42, 140).rotation.z = half;
   plane(mat(0xffffff, 0.98, 0, texture('rug')), 0, floor + 0.09, -52, 81, 57, -half);
   for (const side of [-1, 1])
     for (let i = 0; i < 90; i++) box(linen, side * 41, floor + 0.05, -80 + i * 0.63, 1.4, 0.05, 0.29);
 
+  const floorShade = new T.MeshBasicMaterial({ transparent: true, opacity: 0.85, depthWrite: false });
+  floorShade.map = edgeFade(0.08, '#100600ec');
+  plane(floorShade, 0, floor + 0.03, 0, 171, 186, -half).castShadow = false;
   // Writing desk. Recessed drawers, stepped edge, turned legs and brass pulls.
+  // Hairline inlay follows the edge of the writing surface.
+  const inlay = mat(0xb88645, 0.49, 0.18);
+  for (const s of [-1, 1]) {
+    for (const margin of [0.83, 1.02]) {
+      box(inlay, 0, 0.004, -5.5 + s * (13 - margin), 54 - 2 * margin, 0.008, 0.064);
+      box(inlay, s * (27 - margin), 0.004, -5.5, 0.064, 0.008, 26 - 2 * margin);
+    }
+  }
   box(wood, 0, -0.76, -5.5, 54, 1.52, 26, 0.45);
   box(walnut, 0, -1.75, -5.5, 53, 0.7, 25.2, 0.21);
   box(wood, 0, -3.65, -5.5, 50.5, 3.7, 23.5, 0.17);
@@ -233,9 +346,34 @@ function buildStudy(T, scene, invalidate) {
 
   // Stacked stationery with loose top sheets.
   shade(-11.8, 0.013, -0.45, 15, 17);
-  for (let i = 0; i < 17; i++) {
-    const sheet = box(i % 3 ? linen : mat(0xe5d5b7), -11.75, 0.045 + i * 0.078, -0.4, 8.2, 0.078, 10.7);
-    sheet.rotation.y = 0.08 + Math.sin(i * 371) * (i > 13 ? 0.075 : 0.018);
+  // Texture the cut edges in small bundles, then curl the loose sheet above them.
+  const cutEdges = painted(128, 128, (c, w, h) => {
+    c.fillStyle = '#f7efdb';
+    c.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 4) {
+      c.fillStyle = 'rgba(100,73,32,' + (0.1 + Math.random() * 0.45) + ')';
+      c.fillRect(0, y, w, 1);
+    }
+  });
+  const stock = mat(0xffffff, 0.92, 0, cutEdges);
+  for (let i = 0; i < 10; i++) {
+    const bundle = box(stock, -11.75, 0.063 + i * 0.126, -0.4, 8.2, 0.126, 10.7);
+    bundle.rotation.y = 0.08 + Math.sin(i * 371) * 0.009;
+  }
+  const blank = mat(0xfffae9, 0.98);
+  blank.side = T.DoubleSide;
+  for (let i = 0; i < 3; i++) {
+    const page = new T.PlaneGeometry(8.2, 10.7, 20, 24);
+    const pos = page.attributes.position;
+    for (let j = 0; j < pos.count; j++) {
+      const corner = Math.max(0, (pos.getX(j) - pos.getY(j) - 6) / 3.45);
+      pos.setZ(j, (i + 1) * 0.112 * corner * corner);
+    }
+    page.computeVertexNormals();
+    const sheet = mesh(page, blank, -11.75, 1.27 + 0.018 * i, -0.4);
+    // The stack casts a single shadow. The thin leaves are below the shadow map resolution.
+    sheet.castShadow = false;
+    sheet.rotation.set(-half, 0, 0.12 - i * 0.066);
   }
 
   // Antique brass lamp, turned wood plinth, double-walled opal glass and braided cord.
@@ -363,40 +501,93 @@ function buildStudy(T, scene, invalidate) {
     chairPart(walnut, s * 10.9, -5.6, -3, 1.55, 11, 2, 0.59);
     chairPart(leather, s * 11, 0.1, 0.7, 3.2, 2.5, 16, 1.2);
     for (let j = 0; j < 13; j++)
-      cylinder(brass, s * 9.5, -8 + j * 2, 10.19 + j * 0.242, 0.22, 0.21, deskChair).rotation.x = half;
+      cylinder(brass, s * 9.5, -8 + j * 2, 10.19 + j * 0.242, 0.19, 0.28, deskChair).rotation.x = half;
   }
+
+  batch(deskChair, [...deskChair.children]);
 
   // Upholstered reading chair, turned towards the writing desk.
   const armchair = new T.Group();
   scene.add(armchair);
   armchair.position.set(56, 0, -65);
   armchair.rotation.y = -0.61;
-  const fabric = painted(512, 512, (c, w, h) => {
-    const data = c.createImageData(w, h);
-    for (let i = 0; i < w * h; i++) {
-      const v = 185 + Math.random() * 65 + ((i + Math.floor(i / w)) % 2) * 5;
-      data.data.set([v, v, v, 255], 4 * i);
-    }
-    c.putImageData(data, 0, 0);
-  });
-  const rust = mat(0xb95139, 0.88, 0, fabric);
-  rust.bumpMap = fabric;
-  rust.bumpScale = 0.075;
-  const piping = mat(0x69301c);
+  const rust = mat(0x9f4730, 0.54, 0, pebbled);
+  rust.bumpMap = pebbled;
+  rust.bumpScale = 0.064;
+  const piping = mat(0x56251a, 0.65);
   const cushion = (x, y, z, w, h, d, r, m = rust) => box(m, x, y, z, w, h, d, r, armchair);
   for (const s of [-1, 1]) {
-    for (const z of [-11, 11]) cylinder(walnut, s * 12, -25, z, 1.45, 6, armchair);
+    for (const z of [-11, 11]) {
+      cylinder(walnut, s * 12, -25, z, 1.43, 6, armchair);
+      cylinder(brass, s * 12, -27.44, z, 1.46, 0.54, armchair);
+    }
     cushion(s * 13.3, -9.5, 0, 7.6, 19, 29, 3.75);
     cushion(s * 13.3, -2, 0, 8, 8.6, 32, 3.98);
     cushion(s * 13.65, 1.8, -11.2, 6.8, 18, 11, 3.31).rotation.z = -s * 0.13;
+    // Rolled arm fronts with welt cord and inset upholstery nails.
+    const end = cylinder(rust, 13.3 * s, -2, 15.14, 3.24, 1.64, armchair);
+    end.rotation.x = half;
+    mesh(new T.TorusGeometry(3.18, 0.1, 8, 48), piping, 13.3 * s, -2, 15.95, armchair);
+    for (let i = 0; i < 16; i++) {
+      const a = (i * Math.PI) / 8;
+      const nail = mesh(
+        new T.SphereGeometry(0.146, 10, 6),
+        brass,
+        13.3 * s + 2.83 * Math.cos(a),
+        -2 + 2.83 * Math.sin(a),
+        15.97,
+        armchair,
+      );
+      nail.scale.z = 0.48;
+    }
   }
   cushion(0, -18, 0, 32, 9, 30, 3.8);
   cushion(0, -12, 2, 23, 7, 27, 3.4);
   cushion(0, -4, -12.5, 31, 31, 8, 3.96).rotation.x = -0.12;
-  cushion(0, 0.75, -8, 23, 22, 8, 3.99).rotation.x = -0.18;
-  for (const x of [-5, 0, 5])
-    for (const y of [1, 6])
-      cylinder(piping, x, y, -3.78 - (y - 0.75) * 0.18, 0.48, 0.45, armchair).rotation.x = half;
+  // Recess each button into the padding. Tension creates small radial pleats.
+  const pad = new T.BoxGeometry(23, 22, 8, 76, 76, 10);
+  const pos = pad.attributes.position;
+  const centers = [];
+  for (let row = 0; row < 3; row++) {
+    for (let i = 0; i < (row === 1 ? 4 : 3); i++)
+      centers.push([(i - (row === 1 ? 1.5 : 1)) * 5.34, 5.4 - row * 5.3]);
+  }
+  const tones = [];
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      y = pos.getY(i),
+      z = pos.getZ(i);
+    const core = new T.Vector3(
+      T.MathUtils.clamp(x, -8.3, 8.3),
+      T.MathUtils.clamp(y, -7.8, 7.8),
+      T.MathUtils.clamp(z, -0.8, 0.8),
+    );
+    const p = new T.Vector3(x, y, z).sub(core).setLength(3.2).add(core);
+    let dent = 0;
+    if (z > 0)
+      for (const [cx, cy] of centers) {
+        const dx = x - cx,
+          dy = y - cy;
+        const r = Math.hypot(dx, dy);
+        if (r < 4.5) {
+          const folds = Math.pow(Math.cos(3 * Math.atan2(dy, dx) + 0.2 * r), 10);
+          dent += Math.exp(-r * r * 0.48) * 1.32 + folds * 0.38 * Math.exp(-r * r * 0.36);
+        }
+      }
+    const shade = (1 - 0.48 * dent) * (0.61 + 0.39 * Math.min(1, (11.5 - Math.abs(x)) / 3, (11 + y) / 5));
+    tones.push(shade, shade, shade);
+    pos.setXYZ(i, p.x, p.y, p.z - dent);
+  }
+  pad.setAttribute('color', new T.Float32BufferAttribute(tones, 3));
+  pad.computeVertexNormals();
+  const padded = rust.clone();
+  padded.vertexColors = true;
+  const back = mesh(pad, padded, 0, 0.75, -8, armchair);
+  back.rotation.x = -0.18;
+  for (const [x, y] of centers) {
+    const button = mesh(new T.SphereGeometry(0.4, 16, 8), piping, x, y, 2.98, back);
+    button.scale.z = 0.75;
+  }
   for (const s of [-1, 1]) {
     curve(
       piping,
@@ -406,7 +597,7 @@ function buildStudy(T, scene, invalidate) {
         [8 * s, -9, 15.15],
         [0, -9, 15.35],
       ],
-      0.105,
+      0.092,
       armchair,
     );
     curve(
@@ -420,9 +611,60 @@ function buildStudy(T, scene, invalidate) {
       0.09,
       armchair,
     );
+    curve(
+      piping,
+      [
+        [s * 15, -19.8, 13.7],
+        [s * 12, -20.6, 14.66],
+        [0, -20.6, 14.66],
+      ],
+      0.11,
+      armchair,
+    );
   }
-  const pillow = cushion(-4, -4, 0.5, 13, 12, 5, 2.36, mat(0xd1ac6a, 0.95, 0, fabric));
+
+  // Woven lumbar cushion with a faded diamond motif.
+  const kilim = painted(512, 512, (c, w, h) => {
+    c.fillStyle = '#d6b27a';
+    c.fillRect(0, 0, w, h);
+    for (let row = 0; row <= 8; row++)
+      for (let col = -1; col <= 4; col++) {
+        c.save();
+        c.translate(128 * col + (row % 2) * 64, 64 * row);
+        c.rotate(Math.PI / 4);
+        for (const [size, color] of [
+          [40, '#913d25'],
+          [34, '#ecd09a'],
+          [28, '#2b5147'],
+          [16, '#b66337'],
+          [8, '#ffe0a3'],
+        ]) {
+          c.fillStyle = color;
+          c.fillRect(-size, -size, size * 2, size * 2);
+        }
+        c.restore();
+      }
+    for (let i = 0; i < w; i += 3) {
+      c.fillStyle = '#4622114d';
+      c.fillRect(i, 0, 1, h);
+      c.fillStyle = '#fff1d759';
+      c.fillRect(0, i, w, 1);
+    }
+  });
+  const textile = mat(0xf9e0b0, 0.99, 0, kilim);
+  textile.bumpMap = pebbled;
+  textile.bumpScale = 0.08;
+  const pillow = cushion(-3, -4.2, 0.35, 14, 10.5, 5, 2.36, textile);
   pillow.rotation.set(-0.42, 0.28, 0.17);
+  const contact = new T.MeshBasicMaterial({
+    map: pool,
+    transparent: true,
+    depthWrite: false,
+    opacity: 0.76,
+  });
+  const seatShade = mesh(new T.PlaneGeometry(21, 15), contact, -2, -8.45, 0.4, armchair);
+  seatShade.rotation.x = -half;
+  seatShade.castShadow = false;
   shade(55, -27.8, -65, 53, 47, 0.94);
 
   // Eight actual volumes. Only the top two shelves are occupied.
@@ -441,66 +683,47 @@ function buildStudy(T, scene, invalidate) {
     bookBox(walnut, s * 9.5, -15.2, 6.06, 14.6, 15.7, 0.22, 0.09);
     cylinder(brass, s * 1.7, -10, 6.35, 0.43, 0.77, shelf).rotation.x = half;
   }
+  for (const s of [-1, 1]) {
+    for (const dx of [-0.51, 0, 0.51]) bookBox(wood, 19.98 * s + dx, 6, 6.69, 0.21, 65, 0.23, 0.1);
+    bookBox(wood, 19.98 * s, 36.8, 6.65, 2.12, 1.57, 0.85, 0.15);
+    bookBox(oak, 19.98 * s, 35.85, 6.64, 2.31, 0.35, 1, 0.14);
+  }
   bookBox(wood, 0, 40, 0, 44, 2.6, 14, 0.46);
   bookBox(wood, 0, -26.9, 0, 43, 2, 13, 0.33);
-  for (let row = 2; row < 6; row++) {
+  // The cabinet back and shelf boards meet in shadow, even in diffuse light.
+  const recess = painted(512, 192, (c, w, h) => {
+    c.fillStyle = '#f5e4cd';
+    c.fillRect(0, 0, w, h);
+    for (const vertical of [true, false]) {
+      const grad = c.createLinearGradient(0, 0, vertical ? 0 : w, vertical ? h : 0);
+      grad.addColorStop(0, '#0d0603e5');
+      grad.addColorStop(vertical ? 0.58 : 0.15, '#0d060300');
+      grad.addColorStop(0.84, '#0d060300');
+      grad.addColorStop(1, '#0d0603b0');
+      c.fillStyle = grad;
+      c.fillRect(0, 0, w, h);
+    }
+  });
+  const backing = mat(0x795e4c, 0.9, 0, texture('wood'));
+  backing.aoMap = recess;
+  const levels = [];
+  for (let row = 5; row >= 2; row--) {
     const y = -25.6 + row * 10.8;
+    levels.push(y + 0.46);
     bookBox(walnut, 0, y, 0, 40, 0.92, 12, 0.16);
     bookBox(wood, 0, y, 6, 39, 0.97, 0.5, 0.12);
+    bookBox(oak, 0, y - 0.4, 5.92, 39, 0.24, 0.4, 0.1);
+    bookBox(backing, 0, y + 5.4, -4.45, 39, 10.7, 0.2);
   }
-  // ISBN, spine, casing, height, thickness, shelf position, turn.
-  const editions = [
-    ['9780143107637', 'Crime and Punishment', 0x712f25, 8.2, 1.65, -15, 0.07],
-    ['9780241655566', 'The Brothers Karamazov', 0x312f30, 8.6, 2.05, -12.96, 0.12],
-    ['9780141199610', 'Anna Karenina', 0x5b182e, 8.3, 1.88, 3, -0.34],
-    ['9780241265543', 'War and Peace', 0x283234, 8.55, 2.44, 11, 0.49],
-    ['9780141441849', 'The Good Soldier', 0x193935, 7.7, 0.85, -10, 0.46],
-    ['9780679731726', 'The Remains of the Day', 0x513d29, 7.9, 0.91, -3.4, -0.08],
-    ['9781400077304', 'Titan', 0x254336, 9.1, 1.83, 10.45, 0.1],
-    ['9780880641210', 'Architects of Fortune', 0x8a5639, 8.87, 1.36, 12.32, 0.13],
-  ];
-  const pageBlock = mat(0xd7c6a4);
-  editions.forEach(([isbn, title, color, h, t, x, turn], i) => {
-    const cover = texture(isbn);
-    const depth = h * [0.667, 0.622, 0.658, 0.653, 0.651, 0.649, 0.662, 0.656][i];
-    const volume = new T.Group();
-    volume.name = title;
-    volume.position.set(x, (i < 4 ? 28.4 : 17.6) + 0.46, 1.1 + (i % 3) * 0.38);
-    volume.rotation.y = turn;
-    shelf.add(volume);
-    const cloth = mat(color, 0.85);
-    box(pageBlock, 0, h / 2, 0, t - 0.12, h - 0.15, depth - 0.19, 0.04, volume);
-    for (const side of [-1, 1])
-      box(cloth, side * (t / 2 - 0.038), h / 2, 0, 0.076, h, depth, 0.035, volume);
-    const jacket = mat(0xffffff, 0.85, 0, cover);
-    mesh(new T.PlaneGeometry(depth, h), jacket, t / 2 + 0.005, h / 2, 0, volume).rotation.y = half;
-    box(cloth, 0, h / 2, depth / 2 - 0.045, t, h, 0.19, 0.085, volume);
-    const spine = painted(144, 768, (c, w, h) => {
-      c.fillStyle = '#' + color.toString(16).padStart(6, '0');
-      c.fillRect(0, 0, w, h);
-      c.fillStyle = '#e3c987';
-      for (const y of [28, 36, h - 60, h - 52]) c.fillRect(7, y, w - 14, 3);
-      c.translate(w / 2, h / 2 - 10);
-      c.rotate(half);
-      c.textBaseline = 'middle';
-      c.textAlign = 'center';
-      c.font = 'bold ' + Math.min(52, 340 / t / 6) + 'px Georgia';
-      c.fillText(title, 0, 0, h - 156);
-    });
-    mesh(
-      new T.PlaneGeometry(t - 0.13, h - 0.12),
-      mat(0xffffff, 0.87, 0, spine),
-      0,
-      h / 2,
-      depth / 2 + 0.055,
-      volume,
-    );
-  });
+  bookBox(walnut, 0, 38.54, 0, 43, 1.36, 13.1, 0.23);
+  bookBox(oak, 0, 37.88, 5.98, 42, 0.48, 1.15, 0.2);
+  shelveBooks({ T, shelf, levels, texture, mat, painted, box, mesh, curve, brass, walnut });
 
   // Batch static geometry by material.
   function batch(parent, objects) {
     const groups = new Map();
     for (const o of objects) {
+      if (!o.castShadow) continue;
       if (!groups.has(o.material)) groups.set(o.material, []);
       groups.get(o.material).push(o);
     }
@@ -525,29 +748,37 @@ function buildStudy(T, scene, invalidate) {
 
   makeMug({ T, mesh, painted, mat, lathe, cylinder, curve, shade });
   batch(scene, stack);
+  batch(
+    armchair,
+    armchair.children.filter((child) => child.isMesh),
+  );
   const sky = new T.HemisphereLight(0xfff9ef, 0x96705a, 1);
   const key = new T.DirectionalLight(0xfff6e6, 1);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
-  Object.assign(key.shadow.camera, { left: -23, right: 23, top: 23, bottom: -23, near: 0.1, far: 98 });
-  key.shadow.normalBias = 0.025;
-  key.shadow.bias = -0.00022;
+  Object.assign(key.shadow.camera, { left: -105, right: 105, top: 88, bottom: -88, near: 18, far: 350 });
+  key.shadow.normalBias = 0.095;
+  key.shadow.bias = -0.0001;
   const fill = new T.DirectionalLight(0xffedd5, 0.7);
   fill.position.set(-5, 9, 8);
   const windowLight = new T.PointLight(0xffecd1, 4000, 115, 2);
   windowLight.position.set(0, 32, -68);
-  scene.add(sky, key, fill, windowLight);
+  // Soft reflected light on the shaded side of the study.
+  const bounce = new T.PointLight(0xffdfb0, 0, 81, 2);
+  bounce.position.set(-40, 33, -14);
+  scene.add(sky, key, fill, windowLight, bounce);
   function lighting(day) {
+    bounce.intensity = day ? 1440 : 515;
     snow.map = texture(day ? 'day' : 'night');
-    scene.environmentIntensity = day ? 0.32 : 0.055;
+    scene.environmentIntensity = day ? 0.185 : 0.048;
     sky.color.set(day ? 0xe9f4ff : 0x869ddc);
-    sky.intensity = day ? 1.03 : 0.32;
-    fill.intensity = day ? 0.8 : 0.24;
-    key.position.set(day ? 20 : -28, 38, -31);
+    sky.intensity = day ? 0.68 : 0.29;
+    fill.intensity = day ? 0.72 : 0.26;
+    key.position.set(day ? 63 : 51, day ? 74 : 66, -176);
     key.color.set(day ? 0xfff1db : 0x7faaff);
-    key.intensity = day ? 1.43 : 0.54;
-    windowLight.color.set(day ? 0xffefd6 : 0x7c9cff);
-    windowLight.intensity = day ? 3900 : 1350;
+    key.intensity = day ? 2.8 : 0.67;
+    windowLight.color.set(day ? 0xe6efff : 0x7c9cff);
+    windowLight.intensity = day ? 6300 : 1680;
     glass.emissive.set(day ? 0x000000 : 0xffb866);
     glass.emissiveIntensity = day ? 0 : 1.22;
     lamp.intensity = day ? 0 : 570;

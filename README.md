@@ -12,7 +12,7 @@ stills in `views/`. Orbit and zoom require a working 3D renderer.
 - **Page** shows the readable homepage with working links. **Esc** returns here.
 - **Desk** frames the Underwood No. 5. Drag to orbit or use the arrow keys.
 - **Study** pulls back to the window. Drag horizontally to turn around and see the door.
-- **Books** faces the two upper shelves. Drag to see the covers from an angle.
+- **Books** frames the two rows of four on the upper shelves. Drag to change the angle.
 - Scroll, pinch or use + and − to zoom. Shift-drag or slide two fingers to pan.
 - The sun menu offers **Local sun**, **Day** and **Night**. The latter two preview
   the lighting until the next reload.
@@ -47,7 +47,9 @@ give approximate sunrise and sunset, checked every 30 seconds and on tab return.
 
 The eight front covers are keyed by ISBN in `textures.js`. JPEGs are embedded
 as data URLs so WebGL can load them even when opened directly from disk. The
-spines are drawn with the corresponding titles. Cover art belongs to its respective owners.
+spines in `books.js` are original illustrations using the titles, authors and
+colors of those editions. Only the outermost front cover in each tightly packed
+row is visible from the side. Cover art belongs to its respective owners.
 
 | Title | Author | Edition and cover |
 | --- | --- | --- |

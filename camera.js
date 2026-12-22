@@ -20,7 +20,7 @@
     } else {
       page.hidden = name !== 'page';
       preview.hidden = !page.hidden;
-      if (page.hidden) preview.src = 'views/' + (day ? 'day' : 'night') + '-' + name + '.jpg?v=6';
+      if (page.hidden) preview.src = 'views/' + (day ? 'day' : 'night') + '-' + name + '.jpg?v=7';
       window.scrollTo(0, 0);
     }
   }
@@ -81,6 +81,7 @@
         alphaTest: 0.5,
       }),
     );
+    paper.castShadow = true;
     paper.rotation.x = -tilt;
     scene.add(paper);
 
@@ -201,7 +202,7 @@
           pitch: 0.487,
           zoom: fit(width < height ? 145 : 162, 133),
         },
-        books: { x: -68.2, y: 27, z: -44.1, distance: 40, yaw: 1.28, pitch: 0.045, zoom: fit(45, 32) },
+        books: { x: -71.15, y: 28, z: -30.7, distance: 37, yaw: 1.42, pitch: 0.03, zoom: fit(18, 24.8) },
       };
       renderer.shadowMap.needsUpdate = true;
       reset(view, true);
@@ -333,7 +334,7 @@
         goal.x += 21 * (Math.sin(previousYaw) - Math.sin(goal.yaw));
         goal.z += 24 * (Math.cos(previousYaw) - Math.cos(goal.yaw));
       }
-      if (view === 'books') goal.yaw = clamp(goal.yaw, 0.25, 2.45);
+      if (view === 'books') goal.yaw = clamp(goal.yaw, 1.07, 2.45);
       goal.pitch = clamp(goal.pitch + dy, view === 'room' ? 0.3 : 0, view === 'room' ? 0.525 : 1.44);
       requestDraw();
     }
