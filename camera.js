@@ -9,7 +9,7 @@
   const settings = document.querySelector('details');
   let day = true;
   let active = null;
-  let selected = 'page';
+  let selected = 'home';
 
   function choose(name) {
     selected = name;
@@ -20,7 +20,7 @@
     } else {
       page.hidden = name !== 'page';
       preview.hidden = !page.hidden;
-      if (page.hidden) preview.src = 'views/' + (day ? 'day' : 'night') + '-' + name + '.jpg?v=8';
+      if (page.hidden) preview.src = 'views/' + (day ? 'day' : 'night') + '-' + name + '.jpg?v=10';
       window.scrollTo(0, 0);
     }
   }
@@ -31,19 +31,18 @@
     body.classList.remove('live', 'rendered', 'exploring');
     page.removeAttribute('style');
     instructions.textContent = 'Showing still views because 3D is unavailable. Esc returns to the page.';
-    choose('page');
+    choose(selected);
   }
   for (const b of views) b.onclick = () => choose(b.dataset.view);
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') choose('page');
   });
   body.classList.add('ready');
-  choose('page');
   try {
     followSun((value) => {
       day = value;
       if (active) active.light(day);
-      else if (selected !== 'page') choose(selected);
+      else if (!preview.hidden) choose(selected);
     });
     if (!T || !canvas.getContext('webgl2', { antialias: true })) return fallback();
     canvas.addEventListener('webglcontextlost', () => fallback());
@@ -66,16 +65,35 @@
     pmrem.dispose();
     studio.dispose();
 
-    scene.add(buildUnderwood(T));
+    const feed = { y: 6.89, z: -3.91, radius: 0.815, tilt: 0.34 };
+    scene.add(buildUnderwood(T, feed));
 
     // The DOM and the textured mesh share the same perspective transform.
-    const paperWidth = 8.4,
-      tilt = 0.34;
-    const origin = new T.Vector3(0, 6.78, -3.045);
+    const paperWidth = 8.5,
+      wrap = 0.76;
+    const { tilt, radius } = feed;
     const up = new T.Vector3(0, Math.cos(tilt), -Math.sin(tilt));
     const normal = new T.Vector3(0, Math.sin(tilt), Math.cos(tilt));
+    // The HTML sits on the tangent plane. Only the blank margins bend.
+    const origin = new T.Vector3(0, feed.y, feed.z)
+      .addScaledVector(normal, radius)
+      .addScaledVector(up, -wrap);
+    const geometry = new T.PlaneGeometry(paperWidth, 1, 1, 160);
+    const { position, uv } = geometry.attributes;
+    function shapeSheet(h) {
+      for (let i = 0; i < position.count; i++) {
+        const s = uv.getY(i) * h;
+        const angle = Math.min(0, s - wrap) / radius;
+        const curl = Math.max(0, s - h + 0.5) / 1.45;
+        const y = s < wrap ? wrap + radius * Math.sin(angle) : s + 1.45 * (Math.sin(curl) - curl);
+        position.setY(i, y - h / 2);
+        position.setZ(i, radius * (Math.cos(angle) - 1) + 1.45 * (Math.cos(curl) - 1));
+      }
+      position.needsUpdate = true;
+      geometry.computeBoundingSphere();
+    }
     const paper = new T.Mesh(
-      new T.PlaneGeometry(),
+      geometry,
       new T.MeshBasicMaterial({
         side: T.DoubleSide,
         alphaTest: 0.5,
@@ -137,22 +155,29 @@
       height,
       paperHeight,
       poses,
-      view = 'page',
+      view = selected,
       frame = 0;
     const study = buildStudy(T, scene, () => {
       renderer.shadowMap.needsUpdate = true;
       requestDraw();
     });
     // Lamplight fades across the sheet from the left.
-    paper.geometry.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(12).fill(1), 3));
+    paper.geometry.setAttribute(
+      'color',
+      new T.Float32BufferAttribute(new Float32Array(position.count * 3).fill(1), 3),
+    );
     paper.material.vertexColors = true;
     function light(day) {
       study.lighting(day);
       const color = paper.geometry.attributes.color;
-      [0xffe6bd, 0xceba9f, 0xffdfae, 0xc6ac90].forEach((v, i) => {
-        const c = new T.Color(day ? 0xffffff : v);
-        color.setXYZ(i, c.r, c.g, c.b);
-      });
+      const left = new T.Color(day ? 0xffffff : 0xffdfae);
+      const right = new T.Color(day ? 0xffffff : 0xc6ac90);
+      for (let i = 0; i < position.count; i++) {
+        const c = uv.getX(i) ? right : left;
+        const v = uv.getY(i);
+        const shade = 1 - 0.43 * Math.max(0, 1 - v * 14) - 0.07 * Math.max(0, 1 - (1 - v) * 22);
+        color.setXYZ(i, c.r * shade, c.g * shade, c.b * shade);
+      }
       color.needsUpdate = true;
     }
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -170,20 +195,32 @@
       const h = (paperWidth * page.offsetHeight) / page.offsetWidth;
       if (paperHeight !== h) {
         paperHeight = h;
-        paper.scale.set(paperWidth, h, 1);
+        shapeSheet(h);
         paper.position.copy(origin).addScaledVector(up, h / 2);
         paper.material.map?.dispose();
         paper.material.map = stationery(h / paperWidth);
         paper.material.needsUpdate = true;
       }
-      const scale = Math.min((width * 0.956) / paperWidth, (height * 0.65) / h);
-      const margin = Math.min((height - (h + 9.5) * scale) * 0.45, height * 0.14);
-      const top = Math.max(0.018 * height, margin);
-      const focus = paper.position.clone().addScaledVector(up, (top - height / 2) / scale + h / 2);
+      const clearance = width < 1100 ? 80 : 28;
+      const scale = Math.min(
+        (width * 0.965) / paperWidth,
+        Math.max(height * 0.68, height - clearance) / h,
+      );
+      const focus = paper.position.clone().addScaledVector(up, (-clearance * 0.32) / scale);
       const fit = (w, h) => Math.min(width / w, height / h);
       const middle = origin.y + h * up.y * 0.5;
       poses = {
-        page: { ...focus, distance: 44, yaw: 0, pitch: 0.155, zoom: scale },
+        // Match the wide opening shot. Keep the typewriter in frame on narrow screens.
+        home: {
+          x: -9.24 + 6 * clamp((1.5 - width / height) / 0.8, 0, 1),
+          y: 12.85,
+          z: -5.85,
+          distance: 36,
+          yaw: -0.112,
+          pitch: 0.3614,
+          zoom: fit(62, 46.2),
+        },
+        page: { ...focus, distance: 32, yaw: 0, pitch: tilt, zoom: scale },
         desk: {
           x: 0,
           y: middle * 0.61,
@@ -350,7 +387,8 @@
     }
 
     function zoomBy(factor, px, py) {
-      const minZoom = view === 'room' ? poses.room.zoom * 0.93 : poses.desk.zoom * 0.67;
+      const minZoom =
+        view === 'room' ? poses.room.zoom * 0.93 : Math.min(poses.home.zoom, poses.desk.zoom) * 0.67;
       const scale = clamp(goal.zoom * factor, minZoom, Math.max(poses.page.zoom * 3, 160));
       // Keep the world point under the pointer stationary.
       const delta = 1 / goal.zoom - 1 / scale;

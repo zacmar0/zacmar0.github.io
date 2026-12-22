@@ -3,12 +3,14 @@
 Open `index.html` directly, or serve this directory with
 `python3 -m http.server --bind 127.0.0.1` and visit http://127.0.0.1:8000/.
 There is no build step. Edit the contents of `<main>` to change the text.
-The paper adjusts to its height. Without JavaScript the page remains readable on a cream sheet. If WebGL 2
+The paper starts at US Letter size and grows if future text needs more space.
+Without JavaScript the page remains readable on a cream sheet. If WebGL 2
 fails, the page keeps its links and the camera controls use the day and night
 stills in `views/`. Orbit and zoom require a working 3D renderer.
 
 ## Exploring the study
 
+- **Home** opens on a wide view of the desk and window. Select it again to restore the opening angle.
 - **Page** shows the readable homepage with working links. **Esc** returns here.
 - **Desk** frames the Underwood No. 5. Drag to orbit or use the arrow keys.
 - **Study** pulls back to the window. Drag horizontally to turn around and see the door.

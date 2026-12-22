@@ -53,11 +53,18 @@ canvas, .controls { display: none; }
   position: absolute;
   inset: 0 auto auto 0;
   width: 680px;
+  min-height: 880px;
+  padding: 40px 44px 108px;
+  font-size: 16.5px;
+  line-height: 1.26;
   margin: 0;
   background: none;
   transform-origin: 0 0;
   touch-action: none;
 }
+.live main p { margin: .42em 0; }
+.live main h1 { margin-bottom: .55em; }
+.live main h2 { margin-top: .7em; }
 .live main a { touch-action: manipulation; }
 .live.exploring main { pointer-events: none; user-select: none; }
 .live.exploring a { pointer-events: auto; }
@@ -108,11 +115,10 @@ summary::-webkit-details-marker { display:none; }
 .options p { color:#e2d5bd; margin: 12px 0 0; font-size: 13px; }
 #locate { padding: .25em 0; text-decoration: underline; }
 @media (max-width: 740px), (max-aspect-ratio: 4/5) {
-  .live main { width: 462px; }
   main { padding: 34px 28px 60px; font-size: 17px; }
   h1 { font-size: 1.7em; }
   body.ready .controls { font-size: 13px; }
-  button, summary { padding: .7em min(3vw, .85em); }
+  button, summary { padding: .7em clamp(4px, 5vw - 9px, .85em); }
 }
 
 

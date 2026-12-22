@@ -1,5 +1,5 @@
 // Underwood No. 5, open-frame desktop model. Y points up, positive Z faces the typist.
-function buildUnderwood(T) {
+function buildUnderwood(T, feed) {
   const machine = new T.Group();
   const halfPi = Math.PI / 2;
   const finish = (color, roughness = 0.45, metalness = 0.1) =>
@@ -185,10 +185,34 @@ function buildUnderwood(T) {
   box(enamel, 0, 6.12, -4.74, 13.83, 0.58, 2.71, 0.12);
   box(enamel, 0, 7.21, -5.17, 11.12, 2.43, 0.27, 0.11, -0.24);
   box(brass, 0, 8.37, -5.47, 10.94, 0.045, 0.19);
-  roll(rubber, 0, 6.89, -3.91, 0.8, 11.6);
+  // Hinged enamel rest, set just behind the plane where the sheet leaves the platen.
+  const tangentY = feed.y + feed.radius * Math.sin(feed.tilt);
+  const sheetZ = (y) => feed.z + feed.radius * Math.cos(feed.tilt) - (y - tangentY) * Math.tan(feed.tilt);
+  const hingeY = 8.17,
+    hingeZ = sheetZ(hingeY) - 0.115;
+  const crownY = 14.12,
+    crownZ = sheetZ(crownY) - 0.115;
+  roll(enamel, 0, crownY, crownZ, 0.105, 6.82);
+  roll(enamel, 0, hingeY, hingeZ, 0.098, 9.13);
+  for (const side of [-1, 1]) {
+    const x = side * 4.45;
+    box(enamel, x, hingeY, (hingeZ - 5.38) / 2, 0.28, 0.23, hingeZ + 5.5, 0.07);
+    roll(steel, x, hingeY, hingeZ, 0.19, 0.32);
+    roll(brass, side * 4.63, hingeY, hingeZ, 0.109, 0.055);
+    wire(enamel, 0.091, [
+      [x, hingeY, hingeZ],
+      [x, 8.55, sheetZ(8.55) - 0.115],
+      [side * 3.67, 9.43, sheetZ(9.43) - 0.115],
+      [side * 3.57, 13.83, sheetZ(13.83) - 0.115],
+      [side * 3.34, crownY, crownZ],
+    ]);
+  }
+  roll(rubber, 0, feed.y, feed.z, 0.8, 11.6);
   roll(chrome, 0, 6.89, -3.91, 0.163, 15.14);
   roll(chrome, 0, 6.16, -5.91, 0.106, 14.2);
-  roll(chrome, 0, 7.29, -3.035, 0.04, 11.79);
+  const guideY = 7.34,
+    guideZ = sheetZ(guideY) + 0.206;
+  roll(chrome, 0, guideY, guideZ, 0.04, 11.79);
   box(enamel, 0, 6.84, -2.98, 11.56, 0.45, 0.22, 0.04);
   label(0, 6.85, -2.862, 11.48, 0.37, 0, (c, w, h) => {
     c.fillStyle = '#e4d1a1';
@@ -223,8 +247,16 @@ function buildUnderwood(T) {
     }
     box(chrome, s * 5.94, 7.09, -3.45, 0.087, 0.12, 1.13, 0.035, 0.46);
     box(enamel, s * 5.18, 7.64, -4.99, 0.45, 1.58, 0.45, 0.08, -0.32);
-    roll(rubber, s * 3.37, 7.29, -3.035, 0.197, 0.47);
-    for (const dx of [-0.24, 0.24]) roll(steel, s * 3.37 + dx, 7.29, -3.035, 0.195, 0.06);
+    // Nickel paper fingers straddle the margins and hold the feed rollers.
+    const fingerX = s * 3.98;
+    wire(chrome, 0.055, [
+      [s * 4.47, 6.95, -2.94],
+      [s * 4.39, guideY, guideZ],
+      [fingerX, 7.67, sheetZ(7.67) + 0.074],
+      [fingerX, 7.98, sheetZ(7.98) + 0.074],
+    ]);
+    roll(rubber, fingerX, guideY, guideZ, 0.194, 0.36);
+    for (const dx of [-0.19, 0.19]) roll(steel, fingerX + dx, guideY, guideZ, 0.19, 0.06);
     screw(s * 6.16, 6.85, -2.82, 0.147);
   }
   wire(chrome, 0.101, [
