@@ -1,0 +1,438 @@
+(() => {
+  const T = window.THREE;
+  const canvas = document.querySelector('canvas');
+  const page = document.querySelector('main');
+  const views = document.querySelectorAll('[data-view]');
+  const body = document.body;
+  const preview = document.querySelector('#preview');
+  const instructions = document.querySelector('#instructions');
+  const settings = document.querySelector('details');
+  let day = true;
+  let active = null;
+  let selected = 'page';
+
+  function choose(name) {
+    selected = name;
+    settings.open = false;
+    for (const b of views) b.setAttribute('aria-pressed', String(b.dataset.view === name));
+    if (active) {
+      active.reset(name);
+    } else {
+      page.hidden = name !== 'page';
+      preview.hidden = !page.hidden;
+      if (page.hidden) preview.src = 'views/' + (day ? 'day' : 'night') + '-' + name + '.jpg';
+      window.scrollTo(0, 0);
+    }
+  }
+
+  function fallback(error) {
+    if (error) console.warn('Using static study views', error);
+    active = null;
+    body.classList.remove('live', 'rendered', 'exploring');
+    page.removeAttribute('style');
+    instructions.textContent = 'Showing still views because 3D is unavailable. Esc returns to the page.';
+    choose('page');
+  }
+  for (const b of views) b.onclick = () => choose(b.dataset.view);
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') choose('page');
+  });
+  body.classList.add('ready');
+  choose('page');
+  try {
+    followSun((value) => {
+      day = value;
+      if (active) active.light(day);
+      else if (selected !== 'page') choose(selected);
+    });
+    if (!T || !canvas.getContext('webgl2', { antialias: true })) return fallback();
+    canvas.addEventListener('webglcontextlost', () => fallback());
+    start();
+  } catch (error) {
+    fallback(error);
+  }
+
+  function start() {
+    const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = T.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    const scene = new T.Scene();
+    const camera = new T.PerspectiveCamera(40, 1, 0.12, 360);
+    const studio = new T.RoomEnvironment();
+    const pmrem = new T.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(studio).texture;
+    scene.environmentIntensity = 0.39;
+    pmrem.dispose();
+    studio.dispose();
+
+    scene.add(buildUnderwood(T));
+
+    // The DOM and the textured mesh share the same perspective transform.
+    const paperWidth = 8.4,
+      tilt = 0.34;
+    const origin = new T.Vector3(0, 6.78, -3.045);
+    const up = new T.Vector3(0, Math.cos(tilt), -Math.sin(tilt));
+    const normal = new T.Vector3(0, Math.sin(tilt), Math.cos(tilt));
+    const paper = new T.Mesh(
+      new T.PlaneGeometry(),
+      new T.MeshBasicMaterial({
+        side: T.DoubleSide,
+        alphaTest: 0.5,
+      }),
+    );
+    paper.rotation.x = -tilt;
+    scene.add(paper);
+
+    function stationery(ratio) {
+      const sheet = document.createElement('canvas');
+      const w = (sheet.width = 1536);
+      const h = (sheet.height = Math.min(4096, Math.round(w * ratio)));
+      const ctx = sheet.getContext('2d');
+      const img = ctx.createImageData(w, h);
+      let seed = 8231;
+      const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      // Combine torn fibres and larger undulations. Keep edges stable on resize.
+      function edge(n) {
+        const a = new Float32Array(n);
+        let noise = 0;
+        for (let i = 0; i < n; i++) {
+          noise = noise * 0.94 + (random() - 0.5) * 2.2;
+          a[i] = Math.max(0, 6 + Math.sin(i * 0.036) * 1.25 + noise + random() * 4);
+        }
+        return a;
+      }
+      const left = edge(h),
+        right = edge(h),
+        top = edge(w),
+        bottom = edge(w);
+      for (let y = 0; y < h; y++) {
+        const fade = 85 * Math.exp((y - h) / 78) + (2 * y) / h;
+        for (let x = 0; x < w; x++) {
+          const distance = Math.min(x - left[y], w - x - right[y], y - top[x], h - y - bottom[x]);
+          const i = (y * w + x) * 4;
+          const tone =
+            (random() + random() - 1) * 11 -
+            fade -
+            7 * Math.exp(-distance / 8) +
+            1.5 * Math.sin(x * 0.011 + y * 0.003) -
+            (2 * x) / w;
+          img.data[i] = 253 + tone;
+          img.data[i + 1] = 250 + tone;
+          img.data[i + 2] = 239 + tone;
+          img.data[i + 3] = distance > 0 ? 255 : 0;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      const texture = new T.CanvasTexture(sheet);
+      texture.colorSpace = T.SRGBColorSpace;
+      texture.anisotropy = 4;
+      return texture;
+    }
+
+    const current = { yaw: 0, pitch: tilt, zoom: 1, distance: 28, x: 0, y: 0, z: 0 };
+    const goal = { ...current };
+    let width,
+      height,
+      paperHeight,
+      poses,
+      view = 'page',
+      frame = 0;
+    const study = buildStudy(T, scene, () => {
+      renderer.shadowMap.needsUpdate = true;
+      requestDraw();
+    });
+    // Lamplight fades across the sheet from the left.
+    paper.geometry.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(12).fill(1), 3));
+    paper.material.vertexColors = true;
+    function light(day) {
+      study.lighting(day);
+      const color = paper.geometry.attributes.color;
+      [0xffe6bd, 0xceba9f, 0xffdfae, 0xc6ac90].forEach((v, i) => {
+        const c = new T.Color(day ? 0xffffff : v);
+        color.setXYZ(i, c.r, c.g, c.b);
+      });
+      color.needsUpdate = true;
+    }
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const clamp = T.MathUtils.clamp;
+    active = { reset, light };
+    light(day);
+    body.classList.add('live');
+
+    function layout() {
+      if (!body.classList.contains('live')) return;
+      width = innerWidth;
+      height = innerHeight;
+      renderer.setPixelRatio(Math.min(2, devicePixelRatio, Math.sqrt(4000000 / (width * height))));
+      renderer.setSize(width, height);
+      const h = (paperWidth * page.offsetHeight) / page.offsetWidth;
+      if (paperHeight !== h) {
+        paperHeight = h;
+        paper.scale.set(paperWidth, h, 1);
+        paper.position.copy(origin).addScaledVector(up, h / 2);
+        paper.material.map?.dispose();
+        paper.material.map = stationery(h / paperWidth);
+        paper.material.needsUpdate = true;
+      }
+      const scale = Math.min((width * 0.956) / paperWidth, (height * 0.65) / h);
+      const margin = Math.min((height - (h + 9.5) * scale) * 0.45, height * 0.14);
+      const top = Math.max(0.018 * height, margin);
+      const focus = paper.position.clone().addScaledVector(up, (top - height / 2) / scale + h / 2);
+      const fit = (w, h) => Math.min(width / w, height / h);
+      const middle = origin.y + h * up.y * 0.5;
+      poses = {
+        page: { ...focus, distance: 44, yaw: 0, pitch: 0.155, zoom: scale },
+        desk: {
+          x: 0,
+          y: middle * 0.61,
+          z: -3.4,
+          distance: 36,
+          yaw: -0.105,
+          pitch: 0.364,
+          zoom: fit(37, h + 18.8),
+        },
+        room: {
+          x: 0,
+          y: 13,
+          z: -24,
+          distance: 120,
+          yaw: 0,
+          pitch: 0.487,
+          zoom: fit(width < height ? 145 : 162, 133),
+        },
+        books: { x: -48, y: 17, z: -32.5, distance: 40, yaw: 0.72, pitch: 0, zoom: fit(44, 31) },
+      };
+      renderer.shadowMap.needsUpdate = true;
+      reset(view, true);
+    }
+
+    function draw() {
+      const { yaw, pitch, zoom, x, y, z, distance } = current;
+      const forward = new T.Vector3(
+        Math.sin(yaw) * Math.cos(pitch),
+        Math.sin(pitch),
+        Math.cos(yaw) * Math.cos(pitch),
+      );
+      const target = new T.Vector3(x, y, z);
+      camera.position.copy(target).addScaledVector(forward, distance);
+      // Keep the camera inside the walls even when the visitor pans.
+      camera.position.x = clamp(camera.position.x, -83, 83);
+      camera.position.y = clamp(camera.position.y, 0.65, 74);
+      camera.position.z = clamp(camera.position.z, -90, 91);
+      camera.lookAt(target);
+      camera.aspect = width / height;
+      camera.fov = (2 * Math.atan(height / (2 * distance * zoom)) * 180) / Math.PI;
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      // Keep the backrest out of the typist's sightline for close views.
+      study.deskChair.visible = distance > 49 || camera.position.z < 9 || camera.position.x < 6;
+      renderer.render(scene, camera);
+      if (!body.classList.contains('rendered')) {
+        const gl = renderer.getContext();
+        const pixel = new Uint8Array(4);
+        gl.readPixels(
+          Math.floor(gl.drawingBufferWidth / 2),
+          Math.floor(gl.drawingBufferHeight / 2),
+          1,
+          1,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          pixel,
+        );
+        if (gl.isContextLost() || !(pixel[0] || pixel[1] || pixel[2]))
+          throw new Error('Empty first frame');
+        body.classList.add('rendered');
+      }
+
+      // Transform the top-left, right and down basis into homogeneous screen
+      // coordinates. Keep W so the browser does the same perspective division.
+      function clip(v) {
+        const p = new T.Vector4(v.x, v.y, v.z, 1)
+          .applyMatrix4(camera.matrixWorldInverse)
+          .applyMatrix4(camera.projectionMatrix);
+        return [((p.w + p.x) * width) / 2, ((p.w - p.y) * height) / 2, 0, p.w];
+      }
+      const corner = origin.clone().addScaledVector(up, paperHeight);
+      corner.x = -paperWidth / 2;
+      const a = clip(corner);
+      const b = clip(corner.clone().add(new T.Vector3(paperWidth, 0, 0)));
+      const c = clip(corner.addScaledVector(up, -paperHeight));
+      const visible =
+        normal.dot(camera.position.clone().sub(origin)) > 0.2 &&
+        Math.min(a[3], b[3], c[3]) > 0 &&
+        view !== 'books';
+      page.style.visibility = visible ? 'visible' : 'hidden';
+      if (visible) {
+        const column = (p, n) => p.map((v, i) => (v - a[i]) / n);
+        const matrix = [
+          ...column(b, page.offsetWidth),
+          ...column(c, page.offsetHeight),
+          0,
+          0,
+          1,
+          0,
+          ...a,
+        ];
+        page.style.transform = 'matrix3d(' + matrix.map((x) => x / a[3]).join(',') + ')';
+      }
+    }
+
+    // Render on demand, including a short ease when switching views.
+    let lastFrame = 0;
+    function animate(time) {
+      const elapsed = lastFrame ? time - lastFrame : 16;
+      lastFrame = time;
+      const ease = 1 - Math.exp(-elapsed / 84);
+      frame = 0;
+      if (!body.classList.contains('live')) return;
+      let pending = false;
+      for (const key in goal) {
+        const d = goal[key] - current[key];
+        if (reduced.matches || Math.abs(d) < 0.0002) current[key] = goal[key];
+        else {
+          current[key] += d * ease;
+          pending = true;
+        }
+      }
+      try {
+        draw();
+      } catch (error) {
+        fallback(error);
+        return;
+      }
+      if (pending) requestDraw();
+      else lastFrame = 0;
+    }
+    function requestDraw() {
+      if (!frame) frame = requestAnimationFrame(animate);
+    }
+
+    function mode(name) {
+      selected = name;
+      view = name;
+      body.classList.toggle('exploring', name !== 'page');
+      for (const b of views) b.setAttribute('aria-pressed', String(b.dataset.view === name));
+    }
+    function reset(name, instant = false) {
+      mode(name);
+      current.yaw = Math.atan2(Math.sin(current.yaw), Math.cos(current.yaw));
+      Object.assign(goal, poses[name]);
+      if (instant) Object.assign(current, goal);
+      requestDraw();
+    }
+    function rotate(dx, dy) {
+      if (view === 'page') {
+        mode('desk');
+        Object.assign(goal, poses.desk, { yaw: 0 });
+      }
+      goal.yaw -= dx;
+      if (view === 'room') goal.yaw = clamp(goal.yaw, -0.7, 0.7);
+      if (view === 'books') goal.yaw = clamp(goal.yaw, -0.3, 1.8);
+      goal.pitch = clamp(goal.pitch + dy, view === 'room' ? 0.3 : 0, view === 'room' ? 0.525 : 1.44);
+      requestDraw();
+    }
+
+    // Offset the camera in its own horizontal and vertical directions.
+    function pan(dx, dy) {
+      const { yaw, pitch } = goal;
+      goal.x += dx * Math.cos(yaw) - dy * Math.sin(yaw) * Math.sin(pitch);
+      goal.y += dy * Math.cos(pitch);
+      goal.z -= dx * Math.sin(yaw) + dy * Math.cos(yaw) * Math.sin(pitch);
+      if (view === 'page') mode('desk');
+      requestDraw();
+    }
+
+    function zoomBy(factor, px, py) {
+      const minZoom = view === 'room' ? poses.room.zoom * 0.93 : poses.desk.zoom * 0.67;
+      const scale = clamp(goal.zoom * factor, minZoom, Math.max(poses.page.zoom * 3, 160));
+      // Keep the world point under the pointer stationary.
+      const delta = 1 / goal.zoom - 1 / scale;
+      pan((px - width / 2) * delta, (height / 2 - py) * delta);
+      goal.zoom = scale;
+    }
+
+    const pointers = new Map();
+    const distance = () => {
+      const [a, b] = pointers.values();
+      return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    };
+    function startDrag(e) {
+      if (e.button !== 0 || e.target.closest('a')) return;
+      // Keep desktop text selection intact. On touchscreens, the sheet
+      // covers most of the screen, so allow gestures on the text as well.
+      if (e.pointerType === 'mouse' && page.contains(e.target) && e.target !== page && !e.shiftKey)
+        return;
+      canvas.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId, e);
+    }
+    canvas.onpointerdown = page.onpointerdown = startDrag;
+    canvas.onlostpointercapture = (e) => pointers.delete(e.pointerId);
+    canvas.onpointermove = (e) => {
+      const prev = pointers.get(e.pointerId);
+      if (!prev) return;
+      const old = pointers.size === 2 ? distance() : 0;
+      pointers.set(e.pointerId, e);
+      const dx = e.clientX - prev.clientX,
+        dy = e.clientY - prev.clientY;
+      if (!dx && !dy) return;
+      if (old) {
+        pan(-dx / (2 * goal.zoom), dy / (2 * goal.zoom));
+        const [a, b] = pointers.values();
+        zoomBy(distance() / old, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+      } else if (e.shiftKey) {
+        pan(-dx / goal.zoom, dy / goal.zoom);
+      } else {
+        const rate = (2 * Math.PI) / Math.max(550, width * 0.85);
+        rotate(dx * rate, dy * rate);
+      }
+    };
+    window.addEventListener(
+      'wheel',
+      (e) => {
+        if (!body.classList.contains('live') || e.ctrlKey || e.metaKey || e.target.closest('nav')) return;
+        e.preventDefault();
+        zoomBy(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY);
+      },
+      { passive: false },
+    );
+    window.addEventListener('keydown', (e) => {
+      if (!body.classList.contains('live') || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.target.tagName === 'SELECT' && e.key !== 'Escape') return;
+      switch (e.key) {
+        case 'ArrowLeft':
+          rotate(-0.15, 0);
+          break;
+        case 'ArrowRight':
+          rotate(0.15, 0);
+          break;
+        case 'ArrowUp':
+          rotate(0, 0.1);
+          break;
+        case 'ArrowDown':
+          rotate(0, -0.1);
+          break;
+        case '+':
+        case '=':
+          zoomBy(1.15, width / 2, height / 2);
+          break;
+        case '-':
+          zoomBy(1 / 1.15, width / 2, height / 2);
+          break;
+        default:
+          return;
+      }
+      e.preventDefault();
+    });
+    function resize() {
+      try {
+        layout();
+      } catch (error) {
+        fallback(error);
+      }
+    }
+    window.addEventListener('resize', resize);
+    layout();
+    new ResizeObserver(resize).observe(page);
+  }
+})();

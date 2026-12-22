@@ -1,7 +1,7 @@
 // West Elm Holiday Skier stoneware, E2984. Draw the wrap in cylindrical
 // coordinates, with a separate cabin and fir just below the inside rim.
 function makeMug({ T, mesh, painted, mat, lathe, cylinder, curve, shade, texture }) {
-  const x = 8.63,
+  const x = 10.38,
     z = -4.58;
   const glaze = mat(0xfff8e9, 0.21),
     biscuit = mat(0x967451, 0.87);

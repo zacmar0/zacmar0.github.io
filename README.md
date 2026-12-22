@@ -3,13 +3,14 @@
 Open `index.html` directly, or serve this directory with
 `python3 -m http.server --bind 127.0.0.1` and visit http://127.0.0.1:8000/.
 There is no build step. Edit the contents of `<main>` to change the text.
-The paper adjusts to its height. Browsers without WebGL 2 or JavaScript
-display the same HTML on a plain cream sheet.
+The paper adjusts to its height. Without JavaScript the page remains readable on a cream sheet. If WebGL 2
+fails, the page keeps its links and the camera controls use the day and night
+stills in `views/`. Orbit and zoom require a working 3D renderer.
 
 ## Exploring the study
 
 - **Page** shows the readable homepage with working links. **Esc** returns here.
-- **Desk** frames the Olivetti. Drag to orbit or use the arrow keys.
+- **Desk** frames the Underwood No. 5. Drag to orbit or use the arrow keys.
 - **Study** pulls back to the window. **Books** shows the eight featured editions.
 - Scroll, pinch or use + and − to zoom. Shift-drag or slide two fingers to pan.
 - The sun menu offers **Local sun**, **Day** and **Night**. The latter two preview
@@ -25,8 +26,8 @@ give approximate sunrise and sunset, checked every 30 seconds and on tab return.
 
 ## Art and models
 
-- `olivetti.js` builds a [Lettera 32](https://www.si.edu/object/lettera-32%3Achndm_1992-115-1-a_b).
-  `scene.js` projects the HTML and handles the camera.
+- `underwood.js` models an [Underwood No. 5](https://collections.museumsvictoria.com.au/items/388645).
+  `camera.js` projects the HTML and handles the camera.
 - `study.js` builds the room and lighting. The original generated outdoor images
   draw on Gustaf Fjaestad's [Winter Landscape](https://www.sothebys.com/en/auctions/ecatalogue/2013/european-paintings-l13102/lot.81.html)
   and Maxfield Parrish's [North Pasture: Winter](https://www.christies.com/en/lot/lot-6420110).
@@ -34,10 +35,10 @@ give approximate sunrise and sunset, checked every 30 seconds and on tab return.
 - `mug.js` models the [West Elm Holiday Skier stoneware mug, E2984](https://www.westelm.co.uk/holiday-skiier-mugs-e2984).
   Its front uses [West Elm's product photo](https://www.westelm.co.uk/site/WE/Product%20Images/holiday-skiier-mugs-e2984-202533-0019-st-jude-holiday-skier-stoneware-mug-z.jpg).
   The hidden side, handle, inner decoration and dimensions are approximations.
-- `paper.css` uses [1942 Report](https://www.1001fonts.com/1942-report-font.html)
+- `study.css` uses [1942 Report](https://www.1001fonts.com/1942-report-font.html)
   for headings and [Kingthings Trypewriter 2](https://www.1001fonts.com/kingthings-trypewriter-2-font.html)
   for body text. Font license notices are in their respective directories.
-- `vendor/three.min.js` bundles Three.js 0.180.0 with RoomEnvironment,
+- `vendor/three-study.min.js` bundles Three.js 0.180.0 with RoomEnvironment,
   RoundedBoxGeometry and mergeGeometries. See `vendor/three-LICENSE.txt`.
 
 ## Cover artwork

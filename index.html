@@ -4,17 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Zachary Marinov</title>
-  <link rel="stylesheet" href="paper.css">
-  <script defer src="vendor/three.min.js"></script>
-  <script defer src="olivetti.js"></script>
+  <link rel="stylesheet" href="study.css">
+  <script defer src="vendor/three-study.min.js"></script>
+  <script defer src="underwood.js"></script>
   <script defer src="textures.js"></script>
   <script defer src="zones.js"></script>
   <script defer src="daylight.js"></script>
-  <script defer src="mug.js"></script>
+  <script defer src="mug.js?v=5"></script>
   <script defer src="study.js"></script>
-  <script defer src="scene.js"></script>
+  <script defer src="camera.js"></script>
 </head>
 <body>
+  <img id="preview" alt="" hidden>
   <canvas aria-hidden="true"></canvas>
   <main>
     <h1>Hey, I'm Zach Marinov</h1>
@@ -65,7 +66,7 @@
         </label>
         <p id="status" role="status"></p>
         <button id="locate">Use device location</button>
-        <p>Drag to rotate. Scroll or pinch to zoom. Shift-drag or slide two fingers to pan. Esc returns to the page.</p>
+        <p id="instructions">Drag to rotate. Scroll or pinch to zoom. Shift-drag or slide two fingers to pan. Esc returns to the page.</p>
       </div>
     </details>
   </nav>
