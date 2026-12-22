@@ -1,10 +1,10 @@
 # zacmar0.github.io
-Personal website
 
-Edit the text below the second `---` in [index.md](index.md). Use `##` for
-section headings and `- [Link text](https://example.com)` for linked bullets.
-The browser tab title comes from the `title` field at the top.
+Edit index.html directly. The homepage uses [1942 Report](https://www.1001fonts.com/1942-report-font.html)
+for headings and [Kingthings Trypewriter 2](https://www.1001fonts.com/kingthings-trypewriter-2-font.html)
+for body text. Their original license notices are in the corresponding fonts directories.
 
-In Settings → Pages, choose “Deploy from a branch” with `main` and `/ (root)`.
-GitHub Pages runs Jekyll on each push to main and publishes the resulting HTML
-at https://zacmar0.github.io/. The page styling lives in `_layouts/default.html`.
+Run `python3 -m http.server --bind 127.0.0.1` here and visit
+http://127.0.0.1:8000/
+
+For GitHub Pages, publish from main at / (root).
