@@ -7,6 +7,11 @@
   <link rel="stylesheet" href="paper.css">
   <script defer src="vendor/three.min.js"></script>
   <script defer src="olivetti.js"></script>
+  <script defer src="textures.js"></script>
+  <script defer src="zones.js"></script>
+  <script defer src="daylight.js"></script>
+  <script defer src="mug.js"></script>
+  <script defer src="study.js"></script>
   <script defer src="scene.js"></script>
 </head>
 <body>
@@ -41,15 +46,28 @@
       <li><a href="https://github.com/zacmar0">GitHub</a></li>
     </ul>
   </main>
-  <div class="controls">
-    <span class="hint">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 9l3 3 3-3M18 12a7 7 0 1 0-3 6M5 9C-2 12 3 16 12 16s14-4 9-6"/></svg>
-      Drag to rotate
-    </span>
-    <button type="button" aria-keyshortcuts="Escape">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg>
-      <span>View typewriter</span>
-    </button>
-  </div>
+  <nav class="controls" aria-label="Camera views">
+    <button data-view="page" aria-keyshortcuts="Escape">Page</button>
+    <button data-view="desk">Desk</button>
+    <button data-view="room">Study</button>
+    <button data-view="books">Books</button>
+    <details>
+      <summary aria-label="Lighting and controls" title="Lighting and controls">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"/></svg>
+      </summary>
+      <div class="options">
+        <label>Lighting
+          <select id="lighting">
+            <option value="auto">Local sun</option>
+            <option value="day">Day</option>
+            <option value="night">Night</option>
+          </select>
+        </label>
+        <p id="status" role="status"></p>
+        <button id="locate">Use device location</button>
+        <p>Drag to rotate. Scroll or pinch to zoom. Shift-drag or slide two fingers to pan. Esc returns to the page.</p>
+      </div>
+    </details>
+  </nav>
 </body>
 </html>

@@ -2,7 +2,7 @@
   const T = window.THREE;
   const canvas = document.querySelector('canvas');
   const page = document.querySelector('main');
-  const button = document.querySelector('button');
+  const views = document.querySelectorAll('[data-view]');
   const body = document.body;
   if (!T || !canvas.getContext('webgl2', { antialias: true })) return;
 
@@ -11,7 +11,7 @@
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
   const scene = new T.Scene();
-  const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 140);
+  const camera = new T.PerspectiveCamera(40, 1, 0.12, 360);
   const studio = new T.RoomEnvironment();
   const pmrem = new T.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(studio).texture;
@@ -19,19 +19,9 @@
   pmrem.dispose();
   studio.dispose();
 
-  const light = new T.DirectionalLight(0xfff3df, 1.78);
-  light.position.set(-7, 10, 6);
-  light.castShadow = true;
-  light.shadow.mapSize.set(2048, 2048);
-  Object.assign(light.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 0.1, far: 36 });
-  light.shadow.normalBias = 0.014;
-  light.shadow.bias = -0.00018;
-  const rim = new T.PointLight(0xd1f1ff, 56);
-  rim.position.set(6, 6, -4);
-  scene.add(light, rim, new T.HemisphereLight(0xfff9ef, 0x544b43, 0.26), buildOlivetti(T));
+  scene.add(buildOlivetti(T));
 
-  // The paper and the live HTML share an orthographic projection. The rear
-  // remains blank and the deckled perimeter is part of the sheet's texture.
+  // The DOM and the textured mesh share the same perspective transform.
   const paperWidth = 8.4,
     tilt = 0.34;
   const origin = new T.Vector3(0, 2.57, -2.36);
@@ -93,15 +83,30 @@
     return texture;
   }
 
-  const current = { yaw: 0, pitch: tilt, zoom: 1, x: 0, y: 0, z: 0 };
+  const current = { yaw: 0, pitch: tilt, zoom: 1, distance: 28, x: 0, y: 0, z: 0 };
   const goal = { ...current };
   let width,
     height,
     paperHeight,
-    reading,
-    overview,
-    exploring = false,
+    poses,
+    view = 'page',
     frame = 0;
+  const study = buildStudy(T, scene, () => {
+    renderer.shadowMap.needsUpdate = true;
+    requestDraw();
+  });
+  // Lamplight fades across the sheet from the left.
+  paper.geometry.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(12).fill(1), 3));
+  paper.material.vertexColors = true;
+  followSun((day) => {
+    study.lighting(day);
+    const color = paper.geometry.attributes.color;
+    [0xffe6bd, 0xceba9f, 0xffdfae, 0xc6ac90].forEach((v, i) => {
+      const c = new T.Color(day ? 0xffffff : v);
+      color.setXYZ(i, c.r, c.g, c.b);
+    });
+    color.needsUpdate = true;
+  });
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const clamp = T.MathUtils.clamp;
   body.classList.add('live');
@@ -121,52 +126,83 @@
       paper.material.map = stationery(h / paperWidth);
       paper.material.needsUpdate = true;
     }
-    const scale = Math.min((width * 0.956) / paperWidth, (height * 0.72) / h);
+    const scale = Math.min((width * 0.956) / paperWidth, (height * 0.71) / h);
     const margin = Math.min((height - (h + 4.5) * scale) * 0.45, height * 0.14);
-    const top = Math.max(0.035 * height, margin);
+    const top = Math.max(0.044 * height, margin);
     const focus = paper.position.clone().addScaledVector(up, (top - height / 2) / scale + h / 2);
-    reading = { focus, scale };
-    const center = origin.clone().addScaledVector(up, h / 2);
-    center.z = -0.95;
-    center.y = (origin.y + h * up.y) / 2;
-    overview = { focus: center, scale: Math.min(width / 16.4, height / (center.y * 2 + 7.4)) };
+    const fit = (w, h) => Math.min(width / w, height / h);
+    const middle = origin.y + h * up.y * 0.5;
+    poses = {
+      page: { ...focus, distance: 27, yaw: 0, pitch: 0.272, zoom: scale },
+      desk: {
+        x: 0,
+        y: middle * 0.78,
+        z: -3.4,
+        distance: 36,
+        yaw: -0.175,
+        pitch: 0.42,
+        zoom: fit(35, h + 14.7),
+      },
+      room: {
+        x: 0,
+        y: 13,
+        z: -24,
+        distance: 120,
+        yaw: 0,
+        pitch: 0.487,
+        zoom: fit(width < height ? 145 : 162, 133),
+      },
+      books: { x: -48, y: 17, z: -32.5, distance: 40, yaw: 0.72, pitch: 0, zoom: fit(44, 31) },
+    };
     renderer.shadowMap.needsUpdate = true;
-    reset(exploring, true);
+    reset(view, true);
   }
 
-  // Project three paper corners to get the exact CSS affine transform.
   function draw() {
-    const { yaw, pitch, zoom, x, y } = current;
+    const { yaw, pitch, zoom, x, y, z, distance } = current;
     const forward = new T.Vector3(
       Math.sin(yaw) * Math.cos(pitch),
       Math.sin(pitch),
       Math.cos(yaw) * Math.cos(pitch),
     );
-    const target = new T.Vector3(x, y, current.z);
-    camera.position.copy(target).addScaledVector(forward, 60);
+    const target = new T.Vector3(x, y, z);
+    camera.position.copy(target).addScaledVector(forward, distance);
+    // Keep the camera inside the walls even when the visitor pans.
+    camera.position.x = clamp(camera.position.x, -83, 83);
+    camera.position.y = clamp(camera.position.y, 0.65, 74);
+    camera.position.z = clamp(camera.position.z, -90, 91);
     camera.lookAt(target);
-    camera.left = -(camera.right = width / zoom / 2);
-    camera.bottom = -(camera.top = height / zoom / 2);
+    camera.aspect = width / height;
+    camera.fov = (2 * Math.atan(height / (2 * distance * zoom)) * 180) / Math.PI;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
+    // Keep the backrest out of the typist's sightline for close views.
+    study.deskChair.visible = distance > 49 || camera.position.z < 9 || camera.position.x < 6;
     renderer.render(scene, camera);
 
-    const point = (p) => {
-      const q = p.project(camera);
-      return { x: ((1 + q.x) * width) / 2, y: ((1 - q.y) * height) / 2 };
-    };
+    // Transform the top-left, right and down basis into homogeneous screen
+    // coordinates. Keep W so the browser does the same perspective division.
+    function clip(v) {
+      const p = new T.Vector4(v.x, v.y, v.z, 1)
+        .applyMatrix4(camera.matrixWorldInverse)
+        .applyMatrix4(camera.projectionMatrix);
+      return [((p.w + p.x) * width) / 2, ((p.w - p.y) * height) / 2, 0, p.w];
+    }
     const corner = origin.clone().addScaledVector(up, paperHeight);
     corner.x = -paperWidth / 2;
-    const a = point(corner.clone());
-    const b = point(corner.clone().add(new T.Vector3(paperWidth, 0, 0)));
-    const c = point(corner.addScaledVector(up, -paperHeight));
-    const w = page.offsetWidth,
-      h = page.offsetHeight;
-    page.style.transform =
-      'matrix(' +
-      [(b.x - a.x) / w, (b.y - a.y) / w, (c.x - a.x) / h, (c.y - a.y) / h, a.x, a.y].join(',') +
-      ')';
-    page.style.visibility = normal.dot(forward) > 0.025 ? 'visible' : 'hidden';
+    const a = clip(corner);
+    const b = clip(corner.clone().add(new T.Vector3(paperWidth, 0, 0)));
+    const c = clip(corner.addScaledVector(up, -paperHeight));
+    const visible =
+      normal.dot(camera.position.clone().sub(origin)) > 0.2 &&
+      Math.min(a[3], b[3], c[3]) > 0 &&
+      view !== 'books';
+    page.style.visibility = visible ? 'visible' : 'hidden';
+    if (visible) {
+      const column = (p, n) => p.map((v, i) => (v - a[i]) / n);
+      const matrix = [...column(b, page.offsetWidth), ...column(c, page.offsetHeight), 0, 0, 1, 0, ...a];
+      page.style.transform = 'matrix3d(' + matrix.map((x) => x / a[3]).join(',') + ')';
+    }
   }
 
   // Render on demand, including a short ease when switching views.
@@ -194,33 +230,27 @@
     if (!frame) frame = requestAnimationFrame(animate);
   }
 
-  function mode(value) {
-    exploring = value;
-    body.classList.toggle('exploring', value);
-    button.querySelector('span').textContent = value ? 'Read page' : 'View typewriter';
-    button
-      .querySelector('path')
-      .setAttribute(
-        'd',
-        value ? 'M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5' : 'M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5',
-      );
+  function mode(name) {
+    view = name;
+    body.classList.toggle('exploring', name !== 'page');
+    for (const b of views) b.setAttribute('aria-pressed', String(b.dataset.view === name));
   }
-
-  function reset(wide, instant = false) {
-    mode(wide);
-    const { focus, scale } = wide ? overview : reading;
+  function reset(name, instant = false) {
+    mode(name);
     current.yaw = Math.atan2(Math.sin(current.yaw), Math.cos(current.yaw));
-    Object.assign(goal, focus, { yaw: wide ? -0.48 : 0, pitch: wide ? 0.53 : tilt, zoom: scale });
+    Object.assign(goal, poses[name]);
     if (instant) Object.assign(current, goal);
     requestDraw();
   }
   function rotate(dx, dy) {
-    if (!exploring) {
-      mode(true);
-      Object.assign(goal, overview.focus, { zoom: overview.scale });
+    if (view === 'page') {
+      mode('desk');
+      Object.assign(goal, poses.desk, { yaw: 0 });
     }
     goal.yaw -= dx;
-    goal.pitch = clamp(goal.pitch + dy, 0.025, 1.48);
+    if (view === 'room') goal.yaw = clamp(goal.yaw, -0.7, 0.7);
+    if (view === 'books') goal.yaw = clamp(goal.yaw, -0.3, 1.8);
+    goal.pitch = clamp(goal.pitch + dy, view === 'room' ? 0.3 : 0, view === 'room' ? 0.525 : 1.44);
     requestDraw();
   }
 
@@ -230,12 +260,13 @@
     goal.x += dx * Math.cos(yaw) - dy * Math.sin(yaw) * Math.sin(pitch);
     goal.y += dy * Math.cos(pitch);
     goal.z -= dx * Math.sin(yaw) + dy * Math.cos(yaw) * Math.sin(pitch);
-    if (!exploring) mode(true);
+    if (view === 'page') mode('desk');
     requestDraw();
   }
 
   function zoomBy(factor, px, py) {
-    const scale = clamp(goal.zoom * factor, overview.scale * 0.65, Math.max(reading.scale * 3, 160));
+    const minZoom = view === 'room' ? poses.room.zoom * 0.93 : poses.desk.zoom * 0.67;
+    const scale = clamp(goal.zoom * factor, minZoom, Math.max(poses.page.zoom * 3, 160));
     // Keep the world point under the pointer stationary.
     const delta = 1 / goal.zoom - 1 / scale;
     pan((px - width / 2) * delta, (height / 2 - py) * delta);
@@ -279,18 +310,24 @@
   window.addEventListener(
     'wheel',
     (e) => {
-      if (!body.classList.contains('live') || e.ctrlKey || e.metaKey) return;
+      if (!body.classList.contains('live') || e.ctrlKey || e.metaKey || e.target.closest('nav')) return;
       e.preventDefault();
       zoomBy(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY);
     },
     { passive: false },
   );
-  button.onclick = () => reset(!exploring);
+  for (const b of views)
+    b.onclick = () => {
+      document.querySelector('details').open = false;
+      reset(b.dataset.view);
+    };
   window.addEventListener('keydown', (e) => {
     if (!body.classList.contains('live') || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.target.tagName === 'SELECT' && e.key !== 'Escape') return;
     switch (e.key) {
       case 'Escape':
-        reset(false);
+        document.querySelector('details').open = false;
+        reset('page');
         break;
       case 'ArrowLeft':
         rotate(-0.15, 0);

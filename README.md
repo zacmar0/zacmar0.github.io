@@ -1,25 +1,59 @@
 # zacmar0.github.io
 
-Open `index.html` directly or serve this directory with
+Open `index.html` directly, or serve this directory with
 `python3 -m http.server --bind 127.0.0.1` and visit http://127.0.0.1:8000/.
-There is no build step. Edit the contents of `<main>` in `index.html` to change
-the text. The paper adjusts to its height. Without WebGL 2 or JavaScript, the
-same HTML appears on a plain cream sheet.
+There is no build step. Edit the contents of `<main>` to change the text.
+The paper adjusts to its height. Browsers without WebGL 2 or JavaScript
+display the same HTML on a plain cream sheet.
 
-## Controls
+## Exploring the study
 
-- Select **View typewriter** to see the whole machine.
-- Drag the machine or background to orbit, or use the arrow keys.
-- Scroll or pinch to zoom. The + and − keys also work.
-- Shift-drag or slide two fingers to pan.
-- Select **Read page** or press Escape to return to the front.
+- **Page** shows the readable homepage with working links. **Esc** returns here.
+- **Desk** frames the Olivetti. Drag to orbit or use the arrow keys.
+- **Study** pulls back to the window. **Books** shows the eight featured editions.
+- Scroll, pinch or use + and − to zoom. Shift-drag or slide two fingers to pan.
+- The sun menu offers **Local sun**, **Day** and **Night**. The latter two preview
+  the lighting until the next reload.
 
-## Files
+Local sun uses the timezone's representative coordinates from the public-domain
+[IANA zone table](https://data.iana.org/time-zones/tzdb/zone.tab). In an unknown
+zone the fallback is 6 am to 6 pm local time. **Use device location** asks for
+permission to refine the estimate. The page keeps coordinates only in memory,
+and sends them nowhere. This option requires browser support and a secure context.
+The [NOAA solar equations](https://www.gml.noaa.gov/grad/solcalc/solareqns.PDF)
+give approximate sunrise and sunset, checked every 30 seconds and on tab return.
 
-- `olivetti.js` builds the typewriter geometry, materials and lettering.
-- `scene.js` generates the paper, projects the HTML and handles the camera.
+## Art and models
+
+- `olivetti.js` builds a [Lettera 32](https://www.si.edu/object/lettera-32%3Achndm_1992-115-1-a_b).
+  `scene.js` projects the HTML and handles the camera.
+- `study.js` builds the room and lighting. The original generated outdoor images
+  draw on Gustaf Fjaestad's [Winter Landscape](https://www.sothebys.com/en/auctions/ecatalogue/2013/european-paintings-l13102/lot.81.html)
+  and Maxfield Parrish's [North Pasture: Winter](https://www.christies.com/en/lot/lot-6420110).
+  The mahogany and Persian rug textures are also generated.
+- `mug.js` models the [West Elm Holiday Skier stoneware mug, E2984](https://www.westelm.co.uk/holiday-skiier-mugs-e2984).
+  Its front uses [West Elm's product photo](https://www.westelm.co.uk/site/WE/Product%20Images/holiday-skiier-mugs-e2984-202533-0019-st-jude-holiday-skier-stoneware-mug-z.jpg).
+  The hidden side, handle, inner decoration and dimensions are approximations.
 - `paper.css` uses [1942 Report](https://www.1001fonts.com/1942-report-font.html)
   for headings and [Kingthings Trypewriter 2](https://www.1001fonts.com/kingthings-trypewriter-2-font.html)
-  for body text. The font licenses are in their respective directories.
+  for body text. Font license notices are in their respective directories.
 - `vendor/three.min.js` bundles Three.js 0.180.0 with RoomEnvironment,
   RoundedBoxGeometry and mergeGeometries. See `vendor/three-LICENSE.txt`.
+
+## Cover artwork
+
+The featured front covers are keyed by ISBN in `textures.js`. JPEGs are embedded
+as data URLs so WebGL can load them even when opened directly from disk. The
+other spines are decorative. Cover art and product photography belong to their
+respective owners.
+
+| Title | Author | Edition and cover |
+| --- | --- | --- |
+| Crime and Punishment | Fyodor Dostoevsky | [9780143107637](https://images.penguinrandomhouse.com/cover/9780143107637) |
+| The Brothers Karamazov | Fyodor Dostoevsky | [9780241655566](https://images.penguinrandomhouse.com/cover/9780241655566) |
+| Anna Karenina | Leo Tolstoy | [9780141199610](https://images.penguinrandomhouse.com/cover/9780141199610) |
+| War and Peace | Leo Tolstoy | [9780241265543](https://images.penguinrandomhouse.com/cover/9780241265543) |
+| The Good Soldier | Ford Madox Ford | [9780141441849](https://images.penguinrandomhouse.com/cover/9780141441849) |
+| The Remains of the Day | Kazuo Ishiguro | [9780679731726](https://images.penguinrandomhouse.com/cover/9780679731726) |
+| Titan | Ron Chernow | [9781400077304](https://images.penguinrandomhouse.com/cover/9781400077304) |
+| Architects of Fortune | Elaine S. Hochman | [9780880641210](https://pictures.abebooks.com/isbn/9780880641210-us.jpg) |
