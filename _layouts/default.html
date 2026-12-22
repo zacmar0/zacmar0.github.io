@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ page.title | escape }}</title>
+    <style>
+      body {
+        max-width: 40rem;
+        margin: 0 auto;
+        padding: clamp(2rem, 10vh, 6rem) 1.5rem;
+        font: 1.125rem/1.6 system-ui, sans-serif;
+        color: #20232b;
+        overflow-wrap: anywhere;
+      }
+      h1, h2 { line-height: 1.2; letter-spacing: -0.03em; }
+      h1 { margin: 0; font-size: 2em; }
+      h2 { margin: 2em 0 0.5em; font-size: 1.25em; }
+      ul { margin: 0; padding-left: 1.25em; }
+      li + li { margin-top: 0.3em; }
+      a { color: #1857ae; text-underline-offset: 0.18em; }
+      a:hover { text-decoration-thickness: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>{{ content }}</main>
+  </body>
+</html>
