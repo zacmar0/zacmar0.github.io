@@ -9,25 +9,92 @@
   font-display: swap;
 }
 
+* { box-sizing: border-box; }
+
 body {
   margin: 0;
-  padding: clamp(3rem, 10vh, 7rem) 7vw;
-  background: #f8f3e5;
-  color: black;
-  font: 1.2rem/1.65 "Kingthings Trypewriter 2", Courier, monospace;
+  background: #000;
+  color: #191610;
+  font: 18px/1.35 "Kingthings Trypewriter 2", Courier, monospace;
   overflow-wrap: anywhere;
 }
 
-main { max-width: 62ch; }
+main {
+  width: min(680px, 100%);
+  margin: 3vh auto;
+  background: #fcf8ed;
+  padding: 44px 52px 78px;
+}
 
 h1, h2, h3, h4, h5, h6 {
   font-family: "1942 Report", Courier, monospace;
   font-weight: normal;
-  line-height: 1.3;
+  line-height: 1.2;
 }
 
-h1 { font-size: clamp(1.35rem, 8vw, 2.4rem); margin: 0 0 1.6em; }
-h2 { font-size: 1.3em; margin: 1.8em 0 .4em; }
-ul { margin: 0; padding-left: 1.2em; }
-a { color: inherit; text-underline-offset: .18em; text-decoration-thickness: 1px; }
+h1 { font-size: 1.94em; margin: 0 0 .94em; }
+h2 { font-size: 1.35em; margin: .95em 0 .34em; }
+ul { margin: 0; padding-left: 1.18em; }
+li + li { margin-top: .14em; }
+a { color: inherit; text-underline-offset: .16em; text-decoration-thickness: 1px; }
 a:hover { text-decoration-thickness: 2px; }
+
+canvas, .controls { display: none; }
+.live { overflow: hidden; }
+.live canvas {
+  display: block;
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+}
+.live canvas:active { cursor: grabbing; }
+.live main {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 680px;
+  margin: 0;
+  background: none;
+  transform-origin: 0 0;
+  touch-action: none;
+}
+.live main a { touch-action: manipulation; }
+.live.exploring main { pointer-events: none; user-select: none; }
+.live.exploring a { pointer-events: auto; }
+.live .controls {
+  position: fixed;
+  inset: auto 2vw 3vh;
+  display: flex;
+  pointer-events: none;
+  justify-content: space-between;
+  align-items: center;
+  color: #fffcf0;
+  font: 14px system-ui, sans-serif;
+}
+.hint, button {
+  display: inline-flex;
+  gap: .65em;
+  align-items: center;
+}
+.hint { text-shadow: 0 1px 4px black; }
+.controls svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 1.55; fill: none; }
+button {
+  pointer-events: auto;
+  cursor: pointer;
+  border: 1px solid #ffffff54;
+  background: #101210e8;
+  border-radius: 2em;
+  padding: .8em 1.2em;
+  font: inherit;
+  color: inherit;
+}
+button:hover { background: #2b322d; border-color: #ffffffaa; }
+button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+@media (max-width: 740px), (max-aspect-ratio: 4/5) {
+  .live main { width: 462px; }
+  main { padding: 34px 28px 60px; font-size: 17px; }
+  h1 { font-size: 1.7em; }
+  .live .controls { inset: auto 4vw max(15px, env(safe-area-inset-bottom)); font-size: 13px; }
+  .hint { display: none; }
+  button { margin-left: auto; }
+}

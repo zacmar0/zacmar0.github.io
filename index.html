@@ -5,8 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Zachary Marinov</title>
   <link rel="stylesheet" href="paper.css">
+  <script defer src="vendor/three.min.js"></script>
+  <script defer src="olivetti.js"></script>
+  <script defer src="scene.js"></script>
 </head>
 <body>
+  <canvas aria-hidden="true"></canvas>
   <main>
     <h1>Hey, I'm Zach Marinov</h1>
 
@@ -37,5 +41,15 @@
       <li><a href="https://github.com/zacmar0">GitHub</a></li>
     </ul>
   </main>
+  <div class="controls">
+    <span class="hint">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 9l3 3 3-3M18 12a7 7 0 1 0-3 6M5 9C-2 12 3 16 12 16s14-4 9-6"/></svg>
+      Drag to rotate
+    </span>
+    <button type="button" aria-keyshortcuts="Escape">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg>
+      <span>View typewriter</span>
+    </button>
+  </div>
 </body>
 </html>
