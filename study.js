@@ -445,21 +445,94 @@ function buildStudy(T, scene, invalidate) {
   ]);
   cylinder(brass, lx + 1.48, 8.5, lz, 0.043, 3.34);
   cylinder(brass, lx + 1.48, 6.7, lz, 0.16, 0.42);
-  curve(
-    mat(0x10462e),
+  // Brass duplex outlet in the panel between the desk and the bookcase.
+  // Face the plate into the room, with a right-angle plug in the lower socket.
+  const outlet = new T.Group();
+  outlet.position.set(-85.3, floor + 14, -5);
+  outlet.rotation.y = half;
+  scene.add(outlet);
+  const ivory = mat(0xe6d6b8, 0.37);
+  const bakelite = mat(0x251914, 0.32);
+  const plate = (m, y, z, w, h, d, r) => box(m, 0, y, z, w, h, d, r, outlet);
+  plate(dark, 0, 0.04, 2.88, 4.66, 0.12, 0.05);
+  plate(brass, 0, 0.15, 2.82, 4.6, 0.21, 0.1);
+  const socketY = 0.97;
+  for (const y of [-socketY, socketY]) {
+    plate(dark, y, 0.25, 1.53, 1.32, 0.15, 0.07);
+    plate(ivory, y, 0.33, 1.45, 1.24, 0.33, 0.16);
+  }
+  for (const side of [-1, 1])
+    box(dark, side * 0.25, socketY + 0.13, 0.496, 0.084, side < 0 ? 0.39 : 0.31, 0.022, 0, outlet);
+  cylinder(dark, 0, socketY - 0.29, 0.5, 0.11, 0.02, outlet).rotation.x = half;
+  cylinder(brass, 0, 0, 0.27, 0.125, 0.06, outlet).rotation.x = half;
+  plate(dark, 0, 0.304, 0.19, 0.028, 0.013, 0).rotation.z = 0.45;
+  plate(bakelite, -socketY, 0.89, 1.33, 1.26, 0.84, 0.28);
+  for (let i = 0; i < 3; i++) plate(bakelite, -socketY - 0.23 + i * 0.23, 1.31, 0.88, 0.072, 0.07, 0.03);
+  const boot = new T.Vector3(0, -socketY - 1.37, 0.96);
+  cylinder(bakelite, 0, -socketY - 0.94, boot.z, 0.185, 0.91, outlet);
+  for (let i = 0; i < 5; i++)
+    cylinder(bakelite, 0, -socketY - 0.69 - i * 0.14, boot.z, 0.253 - i * 0.012, 0.075, outlet);
+  batch(outlet, [...outlet.children]);
+
+  // One continuous cord from the brass ferrule to the plug's strain relief.
+  const end = outlet.localToWorld(boot);
+  const radius = 0.118;
+  const ground = floor - 0.02 + radius;
+  cylinder(brass, lx - 3.52, 0.29, lz, 0.215, 0.38).rotation.z = half;
+  const path = new T.CatmullRomCurve3(
     [
-      [-13, 0.26, -12],
-      [-15, 0.11, -13],
-      [-18, 0.11, -12.4],
-      [-20, 0.11, -14.5],
-      [-19, 0.11, -17.8],
-      [-19.1, -0.55, -19],
-      [-20, -11, -20],
-      [-21, -27.5, -25],
-      [-30, -27.7, -42],
-    ],
-    0.104,
+      [lx - 3.56, 0.29, lz],
+      [-15.15, 0.28, lz],
+      [-16.1, radius + 0.012, -11.71],
+      [-16.5, radius, -11.57],
+      [-17, radius, -11.37],
+      [-19, radius, -10.6],
+      [-22, radius, -10.8],
+      [-25.4, radius, -11.9],
+      [-26.24, radius, -11.98],
+      [-26.55, radius + 0.01, -12],
+      [-26.96, -0.02, -12.01],
+      [-27.135, -0.44, -12.02],
+      [-27.24, -1.7, -12.05],
+      [-27.65, -9, -12.2],
+      [-28.4, -19, -12.5],
+      [-29.16, -24.9, -12.75],
+      [-30.2, -27.15, -12.93],
+      [-31.45, ground + 0.036, -13],
+      [-31.9, ground, -13],
+      [-32.36, ground, -13],
+      [-35, ground, -12.9],
+      [-46, ground, -10.2],
+      [-59, ground, -5.95],
+      [-70, ground, -6.45],
+      [-77, ground, end.z - 0.18],
+      [-78.6, ground, end.z - 0.025],
+      [-79.1, ground, end.z],
+      [-79.6, ground + 0.026, end.z],
+      [-81.5, -27.3, end.z],
+      [-83.15, -25.33, end.z],
+      [-84, -21.5, end.z],
+      [end.x, end.y - 1.65, end.z],
+      end.toArray(),
+    ].map((p) => new T.Vector3(...p)),
   );
+  // Sample the two tight bends accurately even on the long floor run.
+  path.arcLengthDivisions = 1200;
+  const braid = painted(64, 64, (c, w, h) => {
+    c.fillStyle = '#155437';
+    c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#38795a';
+    c.lineWidth = 4;
+    for (let y = -16; y < h; y += 16) {
+      c.beginPath();
+      for (let x = 0; x <= w; x += 8) c.lineTo(x, y + (x % 16));
+      c.stroke();
+    }
+  });
+  braid.wrapS = braid.wrapT = T.RepeatWrapping;
+  braid.repeat.set(path.getLength() / 0.66, 1);
+  mesh(new T.TubeGeometry(path, 900, radius, 10), mat(0xffffff, 0.75, 0, braid), 0, 0, 0);
+
   const lamp = new T.PointLight(0xffb86f, 0, 75, 2);
   lamp.position.set(lx, 10.76, lz);
   scene.add(lamp);

@@ -20,7 +20,7 @@
     } else {
       page.hidden = name !== 'page';
       preview.hidden = !page.hidden;
-      if (page.hidden) preview.src = 'views/' + (day ? 'day' : 'night') + '-' + name + '.jpg?v=7';
+      if (page.hidden) preview.src = 'views/' + (day ? 'day' : 'night') + '-' + name + '.jpg?v=8';
       window.scrollTo(0, 0);
     }
   }
