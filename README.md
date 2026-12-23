@@ -14,7 +14,7 @@ Home starts with a small day or night render of the room. The browser places
 live HTML on the blank sheet as soon as the image loads. The 3D camera uses
 the same projection when it takes over. On the web, only the wood,
 rug and current landscape load up front from `textures/`. The book covers load
-when their shelf enters the camera's view. Opening the site from disk or a
+when the camera gets a close view of the shelves. Opening the site from disk or a
 failed image decode uses the original JPEGs in `textures.js`.
 
 To refresh the opening images after changing the room or camera, capture
@@ -31,8 +31,9 @@ center crop in `study.css`.
 - **Page** shows the readable homepage with working links. **Esc** returns here.
 - **Desk** frames the Underwood No. 5. Drag to orbit or use the arrow keys.
 - **Study** pulls back to the window. Drag horizontally to turn around and see the door.
-- **Books** frames the upper two shelves. The three volumes of *The Last Lion*
-  sit together on the second shelf. Drag to change the angle.
+- **Books** frames all four shelves. The King James Bible sits spine out at
+  the top right and the three volumes of *The Last Lion* sit together on the
+  second shelf. Drag to change the angle.
 - Scroll, pinch or use + and − to zoom. Shift-drag or slide two fingers to pan.
 - The sun menu offers **Local sun**, **Day** and **Night**. The latter two preview
   the lighting until the next reload.
@@ -56,7 +57,8 @@ give approximate sunrise and sunset, checked every 30 seconds and on tab return.
   fence and trees in place. The mahogany and Persian rug textures are also generated.
 - `mug.js` models the [West Elm Holiday Skier stoneware mug, E2984](https://www.westelm.co.uk/holiday-skiier-mugs-e2984).
   Its continuous hand-drawn wrap is based on [West Elm's product photo](https://www.westelm.co.uk/site/WE/Product%20Images/holiday-skiier-mugs-e2984-202533-0019-st-jude-holiday-skier-stoneware-mug-z.jpg).
-  The artwork and dimensions are approximations.
+  The artwork and dimensions are approximations. The mug holds rosehip tea
+  with a muslin bag and an illustrated tag.
 - `study.css` uses [1942 Report](https://www.1001fonts.com/1942-report-font.html)
   for headings and [Kingthings Trypewriter 2](https://www.1001fonts.com/kingthings-trypewriter-2-font.html)
   for body text. Font license notices are in their respective directories.
@@ -65,11 +67,11 @@ give approximate sunrise and sunset, checked every 30 seconds and on tab return.
 
 ## Cover artwork
 
-The eleven front covers are keyed by ISBN in `textures/` and `textures.js`.
-JPEGs are embedded as data URLs so WebGL can load them directly from disk. The
-spines in `books.js` are original illustrations using the titles, authors and
-colors of those editions. Only the outermost front cover in each tightly packed
-row is visible from the side. Cover art belongs to its respective owners.
+The 25 front covers below are keyed by ISBN in `textures/` and `textures.js`.
+JPEGs are embedded as data URLs so WebGL can load them directly from disk.
+`books.js` draws the spines and the black and gold King James Bible binding.
+Only the outermost front cover in each tightly packed row is visible from the
+side. Cover art belongs to its respective owners.
 
 | Title | Author | Edition and cover |
 | --- | --- | --- |
@@ -84,3 +86,17 @@ row is visible from the side. Cover art belongs to its respective owners.
 | The Last Lion: Visions of Glory | William Manchester | [9780385313483](https://images.penguinrandomhouse.com/cover/9780385313483) |
 | The Last Lion: Alone | William Manchester | [9780385313315](https://images.penguinrandomhouse.com/cover/9780385313315) |
 | The Last Lion: Defender of the Realm | William Manchester and Paul Reid | [9780345548634](https://images.penguinrandomhouse.com/cover/9780345548634) |
+| The Giver | Lois Lowry | [9780544336261](https://pictures.abebooks.com/isbn/9780544336261-us.jpg) |
+| Brave New World | Aldous Huxley | [9780060850524](https://pictures.abebooks.com/isbn/9780060850524-us.jpg) |
+| A Tale of Two Cities | Charles Dickens | [9780141439600](https://images.penguinrandomhouse.com/cover/9780141439600) |
+| 1984 | George Orwell | [9780451524935](https://images.penguinrandomhouse.com/cover/9780451524935) |
+| Freedom's Forge | Arthur Herman | [9780812982046](https://images.penguinrandomhouse.com/cover/9780812982046) |
+| The Boys in the Boat | Daniel James Brown | [9780143125471](https://images.penguinrandomhouse.com/cover/9780143125471) |
+| Mere Christianity | C. S. Lewis | [9780060652920](https://pictures.abebooks.com/isbn/9780060652920-us.jpg) |
+| The Great Gatsby | F. Scott Fitzgerald | [9780743273565](https://pictures.abebooks.com/isbn/9780743273565-us.jpg) |
+| Fahrenheit 451 | Ray Bradbury | [9781451673319](https://pictures.abebooks.com/isbn/9781451673319-us.jpg) |
+| The Book Thief | Markus Zusak | [9780375842207](https://images.penguinrandomhouse.com/cover/9780375842207) |
+| When Breath Becomes Air | Paul Kalanithi | [9780812988406](https://images.penguinrandomhouse.com/cover/9780812988406) |
+| The Catcher in the Rye | J. D. Salinger | [9780316769488](https://pictures.abebooks.com/isbn/9780316769488-us.jpg) |
+| The Stranger | Albert Camus | [9780679720201](https://images.penguinrandomhouse.com/cover/9780679720201) |
+| Can't Hurt Me | David Goggins | [9781544512280](https://pictures.abebooks.com/isbn/9781544512280-us.jpg) |

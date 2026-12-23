@@ -14,7 +14,7 @@ async function loadStudyImage(name, format = 'avif') {
   }
   embeddedTextures ??= new Promise((resolve, reject) => {
     const script = document.createElement('script');
-    script.src = 'textures.js?v=7';
+    script.src = 'textures.js?v=8';
     script.onload = resolve;
     script.onerror = reject;
     document.head.append(script);
@@ -762,7 +762,7 @@ function buildStudy(T, scene, images, requestDraw) {
   seatShade.castShadow = false;
   shade(55, -27.8, -65, 53, 47, 0.94);
 
-  // The top two shelves hold the books and brass bookends.
+  // Four shelves above the paneled cabinet.
   const shelf = new T.Group();
   scene.add(shelf);
   shelf.position.set(-71, 0, -45);

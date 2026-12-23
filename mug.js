@@ -203,4 +203,167 @@ function makeMug({ T, mesh, painted, mat, lathe, cylinder, curve, shade }) {
     [1.57, 0.41],
     [0, 0.41],
   ]);
+
+  // A dark infusion under a translucent surface lets the immersed part of the
+  // sachet take on the color of the tea. The meniscus climbs the glaze.
+  const infusion = painted(256, 256, (c) => {
+    const g = c.createRadialGradient(135, 112, 10, 128, 128, 129);
+    g.addColorStop(0, '#460315');
+    g.addColorStop(0.72, '#860b1e');
+    g.addColorStop(0.94, '#be2516');
+    g.addColorStop(1, '#690818');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 256, 256);
+  });
+  const brew = mat(0xffffff, 0.74, 0, infusion);
+  brew.emissiveMap = infusion;
+  brew.emissive.set(0x850f08);
+  const liquid = lathe(brew, x, 0, z, [
+    [2.065, 3.083],
+    [2.065, 2.84],
+    [1.91, 2.62],
+    [0, 2.62],
+  ]);
+  const { position, uv } = liquid.geometry.attributes;
+  for (let i = 0; i < position.count; i++) {
+    uv.setXY(i, 0.5 + position.getX(i) / 4.13, 0.5 + position.getZ(i) / 4.13);
+  }
+  liquid.castShadow = false;
+  const tea = mat(0x8b041c, 0.17);
+  tea.emissive.set(0x390307);
+  tea.transparent = true;
+  tea.opacity = 0.55;
+  tea.depthWrite = false;
+  lathe(tea, x, 0, z, [
+    [2.076, 3.16],
+    [2.064, 3.117],
+    [2.02, 3.086],
+    [1.96, 3.08],
+    [0, 3.08],
+  ]).castShadow = false;
+
+  // A few small bubbles gathered against the inside of the cup.
+  const bubble = mat(0x8d2221, 0.09);
+  for (const [a, radius] of [
+    [-2.34, 0.03],
+    [-2.29, 0.05],
+    [-2.25, 0.019],
+    [-2.22, 0.028],
+    [-2.12, 0.016],
+    [0.25, 0.026],
+    [0.29, 0.04],
+  ]) {
+    const d = 2.015 - radius;
+    const bead = mesh(
+      new T.SphereGeometry(radius, 12, 8),
+      bubble,
+      x + d * Math.cos(a),
+      3.083,
+      z + d * Math.sin(a),
+    );
+    bead.scale.y = 0.65;
+  }
+
+  // Stained muslin, pinched at the seams and fuller where the fruit collects.
+  const muslin = painted(256, 320, (c, w, h) => {
+    const wash = c.createLinearGradient(0, 0, 0, h);
+    wash.addColorStop(0, '#ffebcb');
+    wash.addColorStop(0.3, '#e4ac7d');
+    wash.addColorStop(1, '#9c4136');
+    c.fillStyle = wash;
+    c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 1600; i++) {
+      c.fillStyle = i % 3 ? '#66162166' : '#fde7bc52';
+      c.fillRect(13 + Math.random() * 220, 52 + Math.random() * 246, 2 + Math.random() * 8, 5);
+    }
+    c.fillStyle = '#ffecd735';
+    for (let i = 0; i < h; i += 4) {
+      c.fillRect(i, 0, 1, h);
+      c.fillRect(0, i, w, 1);
+    }
+    c.strokeStyle = '#703b2f90';
+    c.lineWidth = 2;
+    c.strokeRect(9, 29, w - 18, h - 39);
+  });
+  const cloth = mat(0xffffff, 0.82, 0, muslin);
+  cloth.side = T.DoubleSide;
+  for (const side of [-1, 1]) {
+    const bag = new T.PlaneGeometry(1, 1, 18, 24);
+    const { position, uv } = bag.attributes;
+    for (let i = 0; i < position.count; i++) {
+      const u = 2 * uv.getX(i) - 1,
+        v = uv.getY(i);
+      const fold = 1 - 1.7 * Math.max(0, v - 0.77);
+      const puff = (1 - u * u) * Math.sin(Math.PI * v);
+      position.setXYZ(
+        i,
+        0.69 * u * fold + 0.35 * (1 - v),
+        v * 0.44 + puff * (side * 0.14 + 0.023 * Math.sin(9 * u + 4 * v)),
+        1.56 * v,
+      );
+    }
+    bag.computeVertexNormals();
+    mesh(bag, cloth, x + 0.21, 2.76, z - 0.45);
+  }
+
+  // Cotton cord, from the folded top of the bag over the rolled rim.
+  const cotton = mat(0xffecd1, 0.9);
+  curve(
+    cotton,
+    [
+      [x + 0.21, 3.18, z + 1.05],
+      [x + 0.26, 3.22, z + 1.25],
+      [x + 0.38, 3.49, z + 1.92],
+      [x + 0.4, 3.56, z + 2.09],
+      [x + 0.41, 3.5, z + 2.17],
+      [x + 0.42, 3.27, z + 2.19],
+      [x + 0.4, 2.19, z + 2.21],
+    ],
+    0.023,
+  );
+
+  const label = painted(320, 360, (c, w, h) => {
+    c.fillStyle = '#962237';
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = '#fff0cc';
+    c.fillRect(13, 12, w - 26, 223);
+    c.strokeStyle = '#f9d899';
+    c.lineWidth = 4;
+    c.strokeRect(9, 10, w - 18, h - 20);
+    function oval(color, x, y, rx, ry, angle) {
+      c.fillStyle = color;
+      c.beginPath();
+      c.ellipse(x, y, rx, ry, angle, 0, 2 * Math.PI);
+      c.fill();
+    }
+    oval('#435029', 108, 97, 59, 18, 0.47);
+    oval('#566c37', 206, 87, 52, 19, -0.68);
+    oval('#768341', 171, 86, 39, 13, -1.29);
+    for (const s of [-1, 1]) {
+      const cx = 160 + s * 39;
+      oval('#a51a24', cx, 155, 34, 45, -s * 0.39);
+      oval('#df4225', cx - 6, 150, 25, 35, -s * 0.39);
+      oval('#ffac6c', cx - 14, 139, 6, 11, -0.28);
+      oval('#472020', cx + s * 17, 197, 13, 6, -s * 0.45);
+    }
+    c.textAlign = 'center';
+    c.fillStyle = '#fff3d5';
+    c.font = 'bold 56px Georgia';
+    c.fillText('ROSEHIP', 160, 304, 267);
+    c.fillStyle = '#6e6552';
+    c.fillRect(137, 33, 46, 6);
+  });
+  const shape = new T.Shape();
+  shape.moveTo(0, 0);
+  shape.lineTo(1, 0);
+  shape.lineTo(1, 0.84);
+  shape.lineTo(0.84, 1);
+  shape.lineTo(0.16, 1);
+  shape.lineTo(0, 0.84);
+  shape.closePath();
+  const card = new T.ExtrudeGeometry(shape, { depth: 0.025, bevelEnabled: false });
+  card.translate(-0.5, -0.5, 0);
+  const tag = mesh(card, mat(0xffffff, 0.76, 0, label), x + 0.36, 1.72, z + 2.22);
+  tag.scale.y = 1.13;
+  tag.rotation.set(-0.055, 0.16, -0.08);
 }

@@ -14,7 +14,7 @@
   const paperWidth = 8.5;
   const wrap = 0.76;
   const degrees = 180 / Math.PI;
-  const homeImageSuffix = '.webp?v=13';
+  const homeImageSuffix = '.webp?v=15';
 
   // Each still is a wider or taller render of the same camera. Cropping it
   // with object-fit: cover matches fit(62, 46.2) on the first live frame.
@@ -47,7 +47,17 @@
     const a = plane.transformPoint({ x: 0, y: 0 });
     const b = plane.transformPoint({ x: paperWidth, y: 0 });
     const c = plane.transformPoint({ x: 0, y: -h });
-    if (Math.max(a.z, b.z, c.z) >= 0) {
+    // Avoid extreme CSS perspective transforms when zooming past the sheet.
+    const corners = [a, b, c, plane.transformPoint({ x: paperWidth, y: -h })];
+    const halfW = innerWidth / (2 * focal);
+    const halfH = innerHeight / (2 * focal);
+    if (
+      corners.some((p) => p.z >= 0) ||
+      corners.every((p) => p.x < p.z * halfW) ||
+      corners.every((p) => p.x > -p.z * halfW) ||
+      corners.every((p) => p.y < p.z * halfH) ||
+      corners.every((p) => p.y > -p.z * halfH)
+    ) {
       page.style.visibility = 'hidden';
       return;
     }
@@ -110,7 +120,7 @@
     const prefix = 'views/' + (day ? 'day-' : 'night-');
     const home = selected === 'home';
     preview.classList.toggle('home', home);
-    const src = prefix + (home ? homeFraming().format + homeImageSuffix : selected + '.jpg?v=12');
+    const src = prefix + (home ? homeFraming().format + homeImageSuffix : selected + '.jpg?v=15');
     if (preview.getAttribute('src') !== src) preview.src = src;
     showPreviewText();
   }
@@ -118,7 +128,7 @@
   preview.onload = showPreviewText;
   preview.onerror = () => {
     if (preview.src.endsWith(homeImageSuffix)) {
-      preview.src = 'views/' + (day ? 'day' : 'night') + '-home.jpg?v=12';
+      preview.src = 'views/' + (day ? 'day' : 'night') + '-home.jpg?v=15';
     }
   };
 
@@ -392,7 +402,16 @@
           pitch: 0.487,
           zoom: fit(width < height ? 145 : 162, 133),
         },
-        books: { x: -70.97, y: 28, z: -31.9, distance: 37, yaw: 1.42, pitch: 0.03, zoom: fit(18, 24.8) },
+        // Frame all four rows, leaving room for the controls on short screens.
+        books: {
+          x: -66.7,
+          y: 16.6,
+          z: -43.7,
+          distance: 52,
+          yaw: 1.28,
+          pitch: 0.01,
+          zoom: fit(46, 49),
+        },
       };
       reset(view, true);
     }

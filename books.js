@@ -120,6 +120,164 @@ function shelveBooks({ T, shelf, levels, texture, mat, painted, box, mesh, curve
         'III',
       ],
     ],
+    [
+      [
+        '9780544336261',
+        'The Giver',
+        'Lois Lowry',
+        8.2,
+        0.85,
+        0.662,
+        '#ccba91',
+        '#81290d',
+        '#332014',
+      ],
+      [
+        '9780060850524',
+        'Brave New World',
+        'Aldous Huxley',
+        8.05,
+        0.94,
+        0.662,
+        '#f1eedd',
+        '#14121a',
+        '#9a2318',
+      ],
+      [
+        '9780141439600',
+        'A Tale of Two Cities',
+        'Charles Dickens',
+        7.9,
+        1.27,
+        0.651,
+        '#0c222c',
+        '#f9f4dd',
+        '#edb876',
+      ],
+      [
+        '9780451524935',
+        '1984',
+        'George Orwell',
+        7.45,
+        0.98,
+        0.558,
+        '#be1916',
+        '#fff4e6',
+        '#fff4df',
+      ],
+      [
+        '9780812982046',
+        "Freedom's Forge",
+        'Arthur Herman',
+        8.4,
+        1.22,
+        0.649,
+        '#f9edc4',
+        '#a61028',
+        '#152b51',
+      ],
+      [
+        '9780143125471',
+        'The Boys in the Boat',
+        'Daniel James Brown',
+        8.5,
+        1.18,
+        0.651,
+        '#bb883e',
+        '#371f10',
+        '#67130e',
+      ],
+      [
+        '9780060652920',
+        'Mere Christianity',
+        'C. S. Lewis',
+        8.12,
+        0.94,
+        0.662,
+        '#253636',
+        '#b6e5ed',
+        '#fbd068',
+      ],
+    ],
+    [
+      [
+        '9780743273565',
+        'The Great Gatsby',
+        'F. Scott Fitzgerald',
+        8.02,
+        0.82,
+        0.656,
+        '#1b406d',
+        '#ffa16e',
+        '#fff1be',
+      ],
+      [
+        '9781451673319',
+        'Fahrenheit 451',
+        'Ray Bradbury',
+        8.19,
+        0.94,
+        0.656,
+        '#b51c1f',
+        '#ffedc9',
+        '#fff1d1',
+      ],
+      [
+        '9780375842207',
+        'The Book Thief',
+        'Markus Zusak',
+        8.45,
+        1.54,
+        0.649,
+        '#1e1e20',
+        '#d9ba59',
+        '#f2e3bd',
+      ],
+      [
+        '9780812988406',
+        'When Breath Becomes Air',
+        'Paul Kalanithi',
+        8.22,
+        0.96,
+        0.678,
+        '#f4ead7',
+        '#1f1c19',
+        '#305f70',
+      ],
+      [
+        '9780316769488',
+        'The Catcher in the Rye',
+        'J. D. Salinger',
+        7.82,
+        0.93,
+        0.622,
+        '#dc6b39',
+        '#241a13',
+        '#411b0a',
+      ],
+      [
+        '9780679720201',
+        'The Stranger',
+        'Albert Camus',
+        7.95,
+        0.77,
+        0.647,
+        '#eee9dd',
+        '#111313',
+        '#272523',
+      ],
+      [
+        '9781544512280',
+        "Can't Hurt Me",
+        'David Goggins',
+        8.95,
+        1.32,
+        0.646,
+        '#201b1c',
+        '#d9aa46',
+        '#fff4df',
+      ],
+    ],
   ];
   function spineArt(title, author, base, ink, accent, thickness, height, numeral) {
     return painted(Math.round((1280 * thickness) / height), 1280, (c, w, h) => {
@@ -171,8 +329,9 @@ function shelveBooks({ T, shelf, levels, texture, mat, painted, box, mesh, curve
         c.font = 'bold 55px Georgia';
         c.fillText(subtitle, 854, 43, 530);
       } else {
-        c.font = 'bold ' + Math.min(title === 'Titan' ? 132 : 86, w * 0.52) + 'px Georgia';
-        c.fillText(title === 'Titan' ? 'T I T A N' : title, 849, 0, 505);
+        const large = title === 'Titan' || title === '1984';
+        c.font = 'bold ' + Math.min(large ? 132 : 86, w * (large ? 0.73 : 0.52)) + 'px Georgia';
+        c.fillText(title === 'Titan' ? 'T I T A N' : title, 849, 0, 530);
       }
       c.restore();
       // Worn hinges, a little foxing and the shadow beneath the shelf above.
@@ -195,6 +354,18 @@ function shelveBooks({ T, shelf, levels, texture, mat, painted, box, mesh, curve
     });
   }
 
+  function addSpine(volume, t, h, artwork) {
+    // A shallow arc rolls over into the boards on both sides.
+    const binding = new T.PlaneGeometry(t, h, 32, 1);
+    const pos = binding.attributes.position;
+    for (let j = 0; j < pos.count; j++) {
+      const u = (2 * pos.getX(j)) / t;
+      pos.setZ(j, -0.145 * (1 - Math.sqrt(Math.max(0, 1 - u * u))));
+    }
+    binding.computeVertexNormals();
+    mesh(binding, mat(0xffffff, 0.65, 0, artwork), 0, h / 2, 0, volume);
+  }
+
   const pages = painted(512, 128, (c, w, h) => {
     c.fillStyle = '#dfcfb4';
     c.fillRect(0, 0, w, h);
@@ -204,9 +375,10 @@ function shelveBooks({ T, shelf, levels, texture, mat, painted, box, mesh, curve
     }
   });
   const pageBlock = mat(0xffffff, 0.91, 0, pages);
+  const coverPosition = new T.Vector3();
+  const front = 4.95;
   rows.forEach((row, i) => {
-    const base = levels[i],
-      front = 4.95;
+    const base = levels[i];
     let edge = -19;
     for (const [isbn, title, author, h, t, ratio, color, ink, accent, numeral] of row) {
       const depth = h * ratio;
@@ -229,8 +401,10 @@ function shelveBooks({ T, shelf, levels, texture, mat, painted, box, mesh, curve
         volume,
       );
       cover.rotation.y = Math.PI / 2;
-      // Start a cover download only once the camera can see its shelf.
-      cover.onBeforeRender = () => {
+      // Distant rows in the opening shot only need their illustrated spines.
+      cover.onBeforeRender = (renderer, scene, camera) => {
+        const distance = camera.position.distanceTo(cover.getWorldPosition(coverPosition));
+        if (distance > 72 && h * camera.projectionMatrix.elements[5] / distance < 0.35) return;
         cover.onBeforeRender = () => {};
         loadStudyImage(isbn, 'webp')
           .then((image) => {
@@ -241,16 +415,7 @@ function shelveBooks({ T, shelf, levels, texture, mat, painted, box, mesh, curve
           })
           .catch((error) => console.warn('Using cloth cover', isbn, error));
       };
-      // A shallow arc rolls over into the boards on both sides.
-      const binding = new T.PlaneGeometry(t, h, 32, 1);
-      const pos = binding.attributes.position;
-      for (let j = 0; j < pos.count; j++) {
-        const u = (2 * pos.getX(j)) / t;
-        pos.setZ(j, -0.145 * (1 - Math.sqrt(Math.max(0, 1 - u * u))));
-      }
-      binding.computeVertexNormals();
-      const spine = mat(0xffffff, 0.65, 0, spineArt(title, author, color, ink, accent, t, h, numeral));
-      mesh(binding, spine, 0, h / 2, 0, volume);
+      addSpine(volume, t, h, spineArt(title, author, color, ink, accent, t, h, numeral));
     }
     // Darken the shelf under the row, fading into the exposed wood at the lip.
     const width = edge + 19 + 3;
@@ -295,4 +460,50 @@ function shelveBooks({ T, shelf, levels, texture, mat, painted, box, mesh, curve
       );
     }
   });
+
+  // Align the Bible with the other spines at the right end of the top shelf.
+  const bible = new T.Group();
+  bible.name = 'Holy Bible (KJV)';
+  bible.position.set(19 - 0.88, levels[0], front);
+  shelf.add(bible);
+  const leather = mat(0x171315, 0.55);
+  const gilt = mat(0xd6a649, 0.38, 0.45, pages);
+  box(gilt, 0, 4.38, -3.09, 1.47, 8.55, 5.73, 0.06, bible);
+  for (const side of [-1, 1]) box(leather, side * 0.8, 4.38, -3.09, 0.16, 8.76, 5.98, 0.07, bible);
+  addSpine(bible, 1.76, 8.76, spineArt('Holy Bible', 'KJV', '#171315', '#ffe3a1', '#edc587', 1.76, 8.76));
+  const tooling = painted(512, 768, (c, w, h) => {
+    c.fillStyle = '#191417';
+    c.fillRect(0, 0, w, h);
+    const gold = c.createLinearGradient(0, 0, w, h);
+    for (const [p, color] of [
+      [0, '#c58f38'],
+      [0.42, '#ffea9f'],
+      [0.65, '#d9a74b'],
+      [1, '#fff1b2'],
+    ])
+      gold.addColorStop(p, color);
+    c.strokeStyle = c.fillStyle = gold;
+    for (const d of [21, 31]) {
+      c.lineWidth = d === 21 ? 4 : 2;
+      c.strokeRect(d, d, w - 2 * d, h - 2 * d);
+    }
+    c.textAlign = 'center';
+    c.font = 'bold 62px Georgia';
+    c.fillText('HOLY BIBLE', w / 2, 196, 422);
+    c.font = 'bold 28px Georgia';
+    c.fillText('KING JAMES VERSION', w / 2, 645, 388);
+    c.fillRect(244, 274, 24, 252);
+    c.fillRect(175, 346, 162, 23);
+  });
+  mesh(
+    new T.PlaneGeometry(5.78, 8.62),
+    mat(0xffffff, 0.49, 0.08, tooling),
+    0.887,
+    4.38,
+    -3.13,
+    bible,
+  ).rotation.y = Math.PI / 2;
+  const ribbon = mat(0x891323);
+  box(ribbon, 0, 0.06, -0.08, 0.25, 0.034, 2.76, 0, bible);
+  box(ribbon, 0, -0.55, 1.38, 0.25, 1.24, 0.034, 0, bible).rotation.x = -0.04;
 }
