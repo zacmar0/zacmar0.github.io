@@ -10,14 +10,33 @@ stills in `views/`. Orbit and zoom require a working 3D renderer.
 
 ## Loading the study
 
-Home starts with a small day or night render of the room. The browser places
-live HTML on the blank sheet as soon as the image loads. The 3D camera uses
-the same projection when it takes over. On the web, only the wood,
-rug and current landscape load up front from `textures/`. The book covers load
+While the study loads, `carriage.js` draws a trotting horse and buggy in
+20 poses. CSS cycles through them against `views/road.svg`. Once the fonts,
+textures and first valid frame are ready, the door opens onto a wide view
+of the study. The camera then takes two steps to the left of the swivel
+chair and settles at Home. Click during the entrance to skip to Home.
+On longer loads, **Skip to page** appears after four seconds. Reduced motion
+keeps the illustration still and skips the door and walk.
+
+`views/door.webp` is a straight-on render of the study wall. Its middle third
+is the door, hinged on the right in CSS. To recapture it, use a 2160×1560
+orthographic view from (0, 12.5, 75) facing +Z, 108 inches wide and 78 high.
+
+If WebGL is unavailable or the first frame takes over 1.2 seconds to
+render, the browser can play a matching clip from `views/entrance/`.
+The HTML stays live, so text edits don't require new clips. After changing
+the room or `walkPose()`, capture frames 0 through 43 at progress `i / 43`
+with the same blank sheet and aspect ratios as the stills below. Encode as
+silent H.264 MP4 at 30 fps. A blocked clip falls back to the live camera
+when available, or the Home still otherwise.
+
+On the web, only the wood, rug and current landscape load up front from
+`textures/`. The book covers load
 when the camera gets a close view of the shelves. Opening the site from disk or a
 failed image decode uses the original JPEGs in `textures.js`.
 
-To refresh the opening images after changing the room or camera, capture
+If WebGL fails, Home uses a still image with live HTML on the blank sheet.
+To refresh these fallback images after changing the room or camera, capture
 Home at 1× in both Day and Night. Apply `main, nav { visibility: hidden !important; }`
 for the capture so the sheet stays blank and retains its dimensions. Save WebP files in
 `views/` with the lighting prefix (`day-` or `night-`) and the corresponding

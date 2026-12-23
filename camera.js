@@ -6,6 +6,8 @@
   const preview = document.querySelector('#preview');
   const instructions = document.querySelector('#instructions');
   const settings = document.querySelector('details');
+  const arrival = document.querySelector('#arrival');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let day = true;
   let active = null;
   let selected = 'home';
@@ -16,8 +18,7 @@
   const degrees = 180 / Math.PI;
   const homeImageSuffix = '.webp?v=15';
 
-  // Each still is a wider or taller render of the same camera. Cropping it
-  // with object-fit: cover matches fit(62, 46.2) on the first live frame.
+  // The fallback stills use the same framing as the live Home view.
   function homeFraming() {
     const aspect = innerWidth / innerHeight;
     if (aspect < 0.85) return { format: 'portrait', x: -3.24 };
@@ -34,6 +35,29 @@
       yaw: -0.112,
       pitch: 0.3614,
       zoom: Math.min(innerWidth / 62, innerHeight / 46.2),
+    };
+  }
+
+  // Travel from standing eye height inside the doorway to the Home camera,
+  // passing left of the swivel chair. Keep the focal length fixed throughout.
+  function walkPose(home, progress) {
+    if (progress >= 1) return home;
+    const t = progress * progress * (3 - 2 * progress);
+    const stride = 2 * Math.PI * t;
+    const mix = (a, b) => a + (b - a) * t;
+    const x = mix(-3, home.x);
+    const y = mix(9, home.y);
+    const z = mix(-8, home.z);
+    const reach = home.distance * Math.cos(home.pitch);
+    const eyeX = mix(0, home.x + reach * Math.sin(home.yaw)) - 0.75 * Math.sin(stride);
+    const eyeY = mix(35, home.y + home.distance * Math.sin(home.pitch)) + 0.45 * (1 - Math.cos(2 * stride));
+    const eyeZ = mix(86, home.z + reach * Math.cos(home.yaw));
+    const distance = Math.hypot(eyeX - x, eyeY - y, eyeZ - z);
+    return {
+      x, y, z, distance,
+      yaw: Math.atan2(eyeX - x, eyeZ - z),
+      pitch: Math.asin((eyeY - y) / distance),
+      zoom: home.distance * home.zoom / distance,
     };
   }
 
@@ -103,9 +127,11 @@
       page.removeAttribute('style');
       return;
     }
-    // The Home still shows a Letter sheet. Its camera is fixed, so we can
-    // reproduce the view matrix before Three.js or any textures have loaded.
-    const { x, y, z, distance, yaw, pitch, zoom } = homePose();
+    projectLetter(homePose());
+  }
+
+  // Both the fallback stills and entrance clips leave the Letter sheet blank.
+  function projectLetter({ x, y, z, distance, yaw, pitch, zoom }) {
     const view = new DOMMatrix()
       .translate(0, 0, -distance)
       .rotate(pitch * degrees, 0, 0)
@@ -125,11 +151,20 @@
     showPreviewText();
   }
 
-  preview.onload = showPreviewText;
+  const fonts = Promise.allSettled([
+    document.fonts.load('16px "Kingthings Trypewriter 2"'),
+    document.fonts.load('32px "1942 Report"'),
+  ]);
+  preview.onload = async () => {
+    await fonts;
+    showPreviewText();
+    if (!active && !body.classList.contains('projected')) return finishArrival();
+    if (!active) reveal(true).catch(finishArrival);
+  };
   preview.onerror = () => {
     if (preview.src.endsWith(homeImageSuffix)) {
       preview.src = 'views/' + (day ? 'day' : 'night') + '-home.jpg?v=15';
-    }
+    } else choose('page');
   };
 
   function markView(name) {
@@ -138,9 +173,11 @@
   }
 
   function choose(name) {
+    const skipping = arrival.isConnected;
+    if (skipping) finishArrival();
     settings.open = false;
     if (active) {
-      active.reset(name);
+      active.reset(name, skipping);
     } else {
       markView(name);
       showStill();
@@ -148,28 +185,127 @@
     }
   }
 
+  // Decode the hinged door alongside the scene. A missing door must never
+  // hold up a usable study. The entrance runs only on the first visit to Home.
+  async function loadWall() {
+    if (reduced.matches) return false;
+    const wall = new Image();
+    wall.src = 'views/door.webp';
+    await wall.decode();
+    arrival.style.setProperty('--wall', 'url("views/door.webp")');
+    return true;
+  }
+  const wallReady = loadWall().catch(() => false);
+  let doorTimer, clip;
+  // If the first frame is very slow, play the same camera path recorded in
+  // the study. This also lets the static site show the two steps without WebGL.
+  async function prepareClip() {
+    const format = homeFraming().format;
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    video.setAttribute('aria-hidden', 'true');
+    video.preload = 'auto';
+    const ready = new Promise((resolve) => {
+      video.oncanplaythrough = () => resolve(true);
+      video.onerror = () => resolve(false);
+      setTimeout(() => resolve(false), 1600);
+    });
+    video.src = 'views/entrance/' + (day ? 'day-' : 'night-') + format + '.mp4';
+    if (!(await ready) || !arrival.isConnected || format !== homeFraming().format) {
+      video.removeAttribute('src');
+      video.load();
+      return;
+    }
+    clip = video;
+    page.before(clip);
+    active?.prepareHome();
+    projectLetter(walkPose(homePose(), 0));
+  }
+
+  function throughDoor() {
+    clearTimeout(doorTimer);
+    if (!clip) return active?.walkIn();
+    const video = clip;
+    function followFrame(time, frame) {
+      if (clip !== video) return;
+      // Frame 0 is the doorway and frame 43 is exactly Home.
+      projectLetter(walkPose(homePose(), frame.mediaTime * 30 / 43));
+      video.requestVideoFrameCallback(followFrame);
+    }
+    video.requestVideoFrameCallback(followFrame);
+    video.onended = video.onerror = finishArrival;
+    video.play().catch(finishArrival);
+    doorTimer = setTimeout(finishArrival, 2400);
+  }
+
+  function finishArrival() {
+    if (!arrival.isConnected) return;
+    clearTimeout(doorTimer);
+    if (clip) {
+      clip.pause();
+      clip.remove();
+      clip = null;
+      projectLetter(homePose());
+    }
+    body.classList.remove('arriving', 'entering');
+    arrival.remove();
+    arrival.replaceChildren();
+  }
+  async function reveal(slow) {
+    if (!arrival.isConnected || body.classList.contains('entering')) return;
+    const available = await Promise.race([wallReady, new Promise((r) => setTimeout(r, 300))]);
+    if (!arrival.isConnected) return;
+    if (!available || reduced.matches || selected !== 'home') return choose(selected);
+    const aspect = innerWidth / innerHeight;
+    if (slow && aspect >= 3 / 8 && aspect <= 3 && 'requestVideoFrameCallback' in HTMLVideoElement.prototype)
+      await prepareClip();
+    if (!active && !clip) return finishArrival();
+    // Give the browser a paint with both the wall and the finished sheet in place.
+    requestAnimationFrame(() => {
+      if (!arrival.isConnected) return;
+      arrival.querySelector('.journey').inert = true;
+      body.classList.add('entering');
+      // Also advance if the browser cancels the CSS animation.
+      doorTimer = setTimeout(throughDoor, 1400);
+    });
+  }
+  arrival.addEventListener('animationend', (e) => {
+    if (e.animationName === 'pass-through') throughDoor();
+  });
+  arrival.addEventListener('click', () => {
+    if (body.classList.contains('entering')) choose('home');
+  });
+  document.querySelector('#read-now').onclick = () => choose('page');
+
   function fallback(error) {
     if (error) console.warn('Using static study views', error);
+    if (body.classList.contains('entering')) finishArrival();
     active = null;
     body.classList.add('ready');
     body.classList.remove('live', 'rendered', 'exploring');
     page.removeAttribute('style');
     instructions.textContent = 'Showing still views because 3D is unavailable. Esc returns to the page.';
-    choose(selected);
+    settings.open = false;
+    showStill();
   }
   for (const b of views) b.onclick = () => choose(b.dataset.view);
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') choose('page');
   });
   window.addEventListener('resize', () => {
-    if (!active && selected === 'home') showStill();
+    if (clip) finishArrival();
+    if (!active && body.classList.contains('ready') && selected === 'home') showStill();
   });
   const skies = {};
   const sky = (day) => (skies[day] ??= loadStudyImage(day ? 'day' : 'night'));
 
   async function changeLighting(value) {
     day = value;
-    if (!active) return showStill();
+    if (!active) {
+      if (body.classList.contains('ready')) showStill();
+      return;
+    }
     const image = await sky(value);
     if (day === value) active?.light(value, image);
   }
@@ -177,17 +313,7 @@
   async function init() {
     followSun((value) => changeLighting(value).catch(fallback));
     markView(selected);
-    const fonts = Promise.allSettled([
-      document.fonts.load('16px "Kingthings Trypewriter 2"'),
-      document.fonts.load('32px "1942 Report"'),
-    ]);
-    fonts.then(showPreviewText);
-
-    // Give the Home still first use of the connection. A missing or slow
-    // preview must never hold up the renderer once its scripts are ready.
     const scripts = new Promise((resolve) => document.addEventListener('DOMContentLoaded', resolve));
-    await Promise.race([preview.decode().catch(() => {}), scripts]);
-    body.classList.add('ready');
     // Let the browser paint before asking it to initialize the GPU.
     await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
     const gl = canvas.getContext('webgl2', { antialias: true });
@@ -207,6 +333,7 @@
     if (!window.THREE || gl.isContextLost()) return fallback();
     start(window.THREE, { wood, rug }, landscape);
   }
+  if (!body.classList.replace('starting', 'arriving')) choose('page');
   init().catch(fallback);
 
   function start(T, images, landscape) {
@@ -341,9 +468,13 @@
       }
       color.needsUpdate = true;
     }
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const clamp = T.MathUtils.clamp;
-    active = { reset, light };
+    let walkStart = null;
+    function walkIn() {
+      walkStart = performance.now();
+      requestDraw();
+    }
+    active = { reset, light, walkIn, prepareHome: () => draw(1) };
     light(day, landscape);
     if (!body.classList.contains('projected')) page.style.visibility = 'hidden';
     page.hidden = false;
@@ -416,8 +547,8 @@
       reset(view, true);
     }
 
-    function draw() {
-      const { yaw, pitch, zoom, x, y, z, distance } = current;
+    function draw(progress) {
+      const { yaw, pitch, zoom, x, y, z, distance } = walkPose(current, progress);
       const forward = new T.Vector3(
         Math.sin(yaw) * Math.cos(pitch),
         Math.sin(pitch),
@@ -436,8 +567,10 @@
       camera.updateMatrixWorld();
       // Keep the backrest out of the typist's sightline for close views.
       study.deskChair.visible = distance > 49 || camera.position.z < 9 || camera.position.x < 6;
+      const initial = !body.classList.contains('rendered');
+      const before = initial && performance.now();
       renderer.render(scene, camera);
-      if (!body.classList.contains('rendered')) {
+      if (initial) {
         const gl = renderer.getContext();
         const pixel = new Uint8Array(4);
         gl.readPixels(
@@ -452,7 +585,7 @@
         if (gl.isContextLost() || !(pixel[0] || pixel[1] || pixel[2]))
           throw new Error('Empty first frame');
         preview.hidden = true;
-        body.classList.add('rendered');
+        body.classList.add('rendered', 'ready');
       }
 
       if (view === 'books' || normal.dot(camera.position.clone().sub(origin)) <= 0.2) {
@@ -460,6 +593,7 @@
       } else {
         projectPage(new DOMMatrix(camera.matrixWorldInverse.elements), distance * zoom, paperHeight);
       }
+      if (initial) reveal(performance.now() - before > 1200).catch(fallback);
     }
 
     // Render on demand, including a short ease when switching views.
@@ -483,11 +617,20 @@
           pending = true;
         }
       }
+      const arriving = arrival.isConnected && !clip && view === 'home' && !reduced.matches;
+      const progress = !arriving ? 1 : walkStart === null ? 0 : clamp((time - walkStart) / 1450, 0, 1);
       try {
-        draw();
+        draw(progress);
       } catch (error) {
         fallback(error);
         return;
+      }
+      if (walkStart !== null) {
+        if (progress < 1) pending = true;
+        else {
+          walkStart = null;
+          finishArrival();
+        }
       }
       if (pending) requestDraw();
       else lastFrame = 0;
@@ -584,14 +727,16 @@
     window.addEventListener(
       'wheel',
       (e) => {
-        if (!body.classList.contains('live') || e.ctrlKey || e.metaKey || e.target.closest('nav')) return;
+        if (arrival.isConnected || !body.classList.contains('live')) return;
+        if (e.ctrlKey || e.metaKey || e.target.closest('nav')) return;
         e.preventDefault();
         zoomBy(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY);
       },
       { passive: false },
     );
     window.addEventListener('keydown', (e) => {
-      if (!body.classList.contains('live') || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (arrival.isConnected || !body.classList.contains('live')) return;
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
       if (e.target.tagName === 'SELECT' && e.key !== 'Escape') return;
       switch (e.key) {
         case 'ArrowLeft':

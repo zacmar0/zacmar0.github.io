@@ -4,23 +4,34 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Zachary Marinov</title>
-  <link rel="stylesheet" href="study.css?v=13">
+  <link rel="stylesheet" href="study.css?v=17">
+  <script defer src="carriage.js"></script>
   <script defer src="zones.js"></script>
   <script defer src="daylight.js"></script>
   <script defer src="study.js?v=14"></script>
-  <script defer src="camera.js?v=15"></script>
+  <script defer src="camera.js?v=17"></script>
   <script defer src="vendor/three-study.min.js"></script>
   <script defer src="underwood.js?v=10"></script>
   <script defer src="mug.js?v=14"></script>
   <script defer src="books.js?v=15"></script>
 </head>
 <body>
+  <div id="arrival">
+    <div class="threshold" aria-hidden="true"><div class="door"></div></div>
+    <div class="journey">
+      <div id="carriage" aria-hidden="true"></div>
+      <span role="status">Loading the study</span>
+      <button id="read-now">Skip to page</button>
+    </div>
+  </div>
   <script>
-    // Leave the plain HTML readable if scripts are disabled or fail to load.
+    // Keep the plain page accessible even if the deferred scripts stall or fail.
     document.body.classList.add('starting');
-    document.addEventListener('DOMContentLoaded', () => document.body.classList.remove('starting'));
+    const readPage = () => document.body.classList.remove('starting');
+    document.querySelector('#read-now').onclick = readPage;
+    document.addEventListener('DOMContentLoaded', readPage);
   </script>
-  <img id="preview" alt="" fetchpriority="high" hidden>
+  <img id="preview" alt="" hidden>
   <canvas aria-hidden="true"></canvas>
   <main>
     <h1>Hey, I'm Zach Marinov</h1>
