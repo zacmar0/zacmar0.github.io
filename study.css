@@ -121,16 +121,25 @@ summary::-webkit-details-marker { display:none; }
   button, summary { padding: .7em clamp(4px, 5vw - 9px, .85em); }
 }
 
-
-/* Only remove the paper background after the renderer produces a frame. */
-.live:not(.rendered) canvas { visibility: hidden; }
-.live:not(.rendered) main { background: #fcf8ed; }
+/* Keep the Home still in place until the canvas and projected text are ready together. */
+.starting:not(.ready) main { display: none; }
+.live:not(.rendered) canvas,
+.live:not(.rendered) main { visibility: hidden; }
 .ready:not(.live) { background: #29211a; padding-bottom: 68px; }
 #preview:not([hidden]) {
   display: block;
   width: 100%;
   height: calc(100vh - 76px);
   object-fit: contain;
+}
+#preview.home {
+  position: fixed;
+  inset: 0;
+  height: 100%;
+  object-fit: cover;
+}
+@media (min-aspect-ratio: 3/1), (max-aspect-ratio: 3/8) {
+  #preview.home { object-fit: contain; }
 }
 
 @media (min-width: 800px) {

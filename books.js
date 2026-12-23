@@ -1,6 +1,6 @@
 // The spine illustrations take their palette from each edition's front cover.
 // Measurements are in inches. The cover aspect ratio determines the book depth.
-function shelveBooks({ T, shelf, levels, texture, mat, painted, box, mesh, curve, brass, walnut }) {
+function shelveBooks({ T, shelf, levels, texture, mat, painted, box, mesh, curve, brass, walnut, requestDraw }) {
   const rows = [
     [
       [
@@ -83,9 +83,45 @@ function shelveBooks({ T, shelf, levels, texture, mat, painted, box, mesh, curve
         '#241713',
         '#8d1514',
       ],
+      [
+        '9780385313483',
+        'The Last Lion: Visions of Glory',
+        'William Manchester',
+        8.125,
+        1.92,
+        0.66,
+        '#573623',
+        '#fff6df',
+        '#edc587',
+        'I',
+      ],
+      [
+        '9780385313315',
+        'The Last Lion: Alone',
+        'William Manchester',
+        8.125,
+        1.68,
+        0.662,
+        '#243354',
+        '#f5f4ef',
+        '#edc587',
+        'II',
+      ],
+      [
+        '9780345548634',
+        'The Last Lion: Defender of the Realm',
+        'William Manchester & Paul Reid',
+        8.125,
+        2.2,
+        0.631,
+        '#212127',
+        '#fff9ee',
+        '#edc587',
+        'III',
+      ],
     ],
   ];
-  function spineArt(title, author, base, ink, accent, thickness, height) {
+  function spineArt(title, author, base, ink, accent, thickness, height, numeral) {
     return painted(Math.round((1280 * thickness) / height), 1280, (c, w, h) => {
       c.fillStyle = base;
       c.fillRect(0, 0, w, h);
@@ -101,12 +137,18 @@ function shelveBooks({ T, shelf, levels, texture, mat, painted, box, mesh, curve
         } else {
           c.fillRect(-w / 2, 30, w, 6);
           c.fillRect(-w / 2, 43, w, 2);
-          c.translate(0, 103);
-          c.rotate(Math.PI / 4);
-          c.strokeStyle = accent;
-          c.lineWidth = 3;
-          c.strokeRect(-19, -19, 38, 38);
-          c.fillRect(-8, -8, 16, 16);
+          if (numeral && !end) {
+            c.textAlign = 'center';
+            c.font = 'bold 70px Georgia';
+            c.fillText(numeral, 0, 132);
+          } else {
+            c.translate(0, 103);
+            c.rotate(Math.PI / 4);
+            c.strokeStyle = accent;
+            c.lineWidth = 3;
+            c.strokeRect(-19, -19, 38, 38);
+            c.fillRect(-8, -8, 16, 16);
+          }
         }
         c.restore();
       }
@@ -117,11 +159,21 @@ function shelveBooks({ T, shelf, levels, texture, mat, painted, box, mesh, curve
       c.textAlign = 'center';
       c.fillStyle = accent;
       c.font = 'bold ' + Math.min(48, w * 0.32) + 'px Georgia';
-      c.fillText(author.toUpperCase(), 350, 0, 343);
+      const authors = author.toUpperCase().split(' & ');
+      authors.forEach((name, i) => c.fillText(name, 350, (i - (authors.length - 1) / 2) * 58, 343));
       c.fillRect(566, -w * 0.3, 3, w * 0.6);
       c.fillStyle = ink;
-      c.font = 'bold ' + Math.min(title === 'Titan' ? 132 : 86, w * 0.52) + 'px Georgia';
-      c.fillText(title === 'Titan' ? 'T I T A N' : title, 849, 0, 505);
+      if (numeral) {
+        const [series, subtitle] = title.split(': ');
+        c.font = 'bold 76px Georgia';
+        c.fillText(series.toUpperCase(), 854, -37, 516);
+        c.fillStyle = accent;
+        c.font = 'bold 55px Georgia';
+        c.fillText(subtitle, 854, 43, 530);
+      } else {
+        c.font = 'bold ' + Math.min(title === 'Titan' ? 132 : 86, w * 0.52) + 'px Georgia';
+        c.fillText(title === 'Titan' ? 'T I T A N' : title, 849, 0, 505);
+      }
       c.restore();
       // Worn hinges, a little foxing and the shadow beneath the shelf above.
       const pixels = c.getImageData(0, 0, w, h);
@@ -156,7 +208,7 @@ function shelveBooks({ T, shelf, levels, texture, mat, painted, box, mesh, curve
     const base = levels[i],
       front = 4.95;
     let edge = -19;
-    for (const [isbn, title, author, h, t, ratio, color, ink, accent] of row) {
+    for (const [isbn, title, author, h, t, ratio, color, ink, accent, numeral] of row) {
       const depth = h * ratio;
       const volume = new T.Group();
       volume.name = title;
@@ -167,15 +219,28 @@ function shelveBooks({ T, shelf, levels, texture, mat, painted, box, mesh, curve
       box(pageBlock, 0, h / 2, -depth / 2, t - 0.12, h - 0.16, depth - 0.19, 0.04, volume);
       for (const side of [-1, 1])
         box(cloth, side * (t / 2 - 0.035), h / 2, -depth / 2 - 0.05, 0.07, h, depth - 0.1, 0.03, volume);
-      const jacket = mat(0xffffff, 0.68, 0, texture(isbn));
-      mesh(
+      const jacket = mat(color, 0.68);
+      const cover = mesh(
         new T.PlaneGeometry(depth - 0.1, h),
         jacket,
         t / 2 + 0.004,
         h / 2,
         -depth / 2 - 0.05,
         volume,
-      ).rotation.y = Math.PI / 2;
+      );
+      cover.rotation.y = Math.PI / 2;
+      // Start a cover download only once the camera can see its shelf.
+      cover.onBeforeRender = () => {
+        cover.onBeforeRender = () => {};
+        loadStudyImage(isbn, 'webp')
+          .then((image) => {
+            jacket.color.set(0xffffff);
+            jacket.map = texture(image);
+            jacket.needsUpdate = true;
+            requestDraw();
+          })
+          .catch((error) => console.warn('Using cloth cover', isbn, error));
+      };
       // A shallow arc rolls over into the boards on both sides.
       const binding = new T.PlaneGeometry(t, h, 32, 1);
       const pos = binding.attributes.position;
@@ -184,7 +249,7 @@ function shelveBooks({ T, shelf, levels, texture, mat, painted, box, mesh, curve
         pos.setZ(j, -0.145 * (1 - Math.sqrt(Math.max(0, 1 - u * u))));
       }
       binding.computeVertexNormals();
-      const spine = mat(0xffffff, 0.65, 0, spineArt(title, author, color, ink, accent, t, h));
+      const spine = mat(0xffffff, 0.65, 0, spineArt(title, author, color, ink, accent, t, h, numeral));
       mesh(binding, spine, 0, h / 2, 0, volume);
     }
     // Darken the shelf under the row, fading into the exposed wood at the lip.

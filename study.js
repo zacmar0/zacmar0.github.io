@@ -1,17 +1,40 @@
-// Dimensions in approximate inches. The platen faces +Z, the tabletop is y=0.
-function buildStudy(T, scene, invalidate) {
-  const half = Math.PI / 2;
-  const loader = new T.TextureLoader();
-  const maps = {};
-  function texture(name) {
-    if (!maps[name]) {
-      const t = loader.load(studyTextures[name], () => invalidate());
-      t.colorSpace = T.SRGBColorSpace;
-      t.anisotropy = 8;
-      maps[name] = t;
+// Local files can't be uploaded directly to WebGL. Keep the embedded JPEGs
+// for file:// and browsers that can't decode the smaller web assets.
+let embeddedTextures;
+async function loadStudyImage(name, format = 'avif') {
+  const image = new Image();
+  if (location.protocol !== 'file:') {
+    image.src = 'textures/' + name + '.' + format;
+    try {
+      await image.decode();
+      return image;
+    } catch {
+      // Try the original below.
     }
-    return maps[name];
   }
+  embeddedTextures ??= new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'textures.js?v=7';
+    script.onload = resolve;
+    script.onerror = reject;
+    document.head.append(script);
+  });
+  await embeddedTextures;
+  image.src = studyTextures[name];
+  await image.decode();
+  return image;
+}
+
+// Dimensions in approximate inches. The platen faces +Z, the tabletop is y=0.
+function buildStudy(T, scene, images, requestDraw) {
+  const half = Math.PI / 2;
+  function texture(image) {
+    const t = new T.CanvasTexture(image);
+    t.colorSpace = T.SRGBColorSpace;
+    t.anisotropy = 8;
+    return t;
+  }
+  const woodMap = texture(images.wood);
   const mat = (color, roughness = 0.72, metalness = 0, map = null) =>
     new T.MeshStandardMaterial({ color, roughness, metalness, map });
   // Fine grain over broad changes in tone, shared by plaster and upholstery.
@@ -45,9 +68,9 @@ function buildStudy(T, scene, invalidate) {
     [96, 0.12],
     [512, 0.21],
   ]);
-  const wood = mat(0xcdb99e, 0.64, 0, texture('wood'));
-  const walnut = mat(0x8d806f, 0.58, 0, texture('wood'));
-  const oak = mat(0x735d43, 0.56, 0, texture('wood'));
+  const wood = mat(0xcdb99e, 0.64, 0, woodMap);
+  const walnut = mat(0x8d806f, 0.58, 0, woodMap);
+  const oak = mat(0x735d43, 0.56, 0, woodMap);
   for (const timber of [wood, walnut, oak]) {
     timber.bumpMap = timber.map;
     timber.bumpScale = 0.028;
@@ -76,7 +99,7 @@ function buildStudy(T, scene, invalidate) {
   function box(m, x, y, z, w, h, d, r = 0, parent) {
     const g = r ? new T.RoundedBoxGeometry(w, h, d, r > 1 ? 4 : 2, r) : new T.BoxGeometry(w, h, d);
     // Orient grain along each board. Sample different regions for adjacent boards.
-    if (m.map === maps.wood && !m.aoMap) {
+    if (m.map === woodMap && !m.aoMap) {
       const { position, normal, uv } = g.attributes;
       const ox = 0.5 + 0.42 * Math.sin(x * 0.76 + y * 1.67 + z * 2.1);
       const oy = 0.5 + 0.42 * Math.cos(x * 1.23 - y * 0.99 + z * 1.93);
@@ -159,7 +182,7 @@ function buildStudy(T, scene, invalidate) {
 
   // Paneled room and parquet boards.
   const floor = -28;
-  const parquet = mat(0xad937c, 0.57, 0, texture('wood'));
+  const parquet = mat(0xad937c, 0.57, 0, woodMap);
   // Soft contact along the baseboards and corners.
   function edgeFade(inset, color, background) {
     return painted(256, 256, (c, w, h) => {
@@ -249,10 +272,9 @@ function buildStudy(T, scene, invalidate) {
   for (const y of [-19, 12, 43]) cylinder(brass, -17.96, y, 90.89, 0.23, 3.49);
 
   // Recessed timber window with a deep sill and a modest wooden cross.
-  const snow = new T.MeshBasicMaterial({ map: texture('day') });
-  texture('night');
+  const snow = new T.MeshBasicMaterial();
   plane(snow, 0, 19, -97, 117, 72).castShadow = false;
-  const frame = mat(0xa9866b, 0.56, 0, texture('wood'));
+  const frame = mat(0xa9866b, 0.56, 0, woodMap);
   // Mouldings sit outside the light opening.
   for (const y of [-23, -20, -14]) box(oak, 0, y, -93, 111, 0.55, 0.9);
   for (let i = -5; i <= 5; i++) box(oak, i * 10, -17, -93, 0.77, 5.5, 0.94);
@@ -297,7 +319,7 @@ function buildStudy(T, scene, invalidate) {
       ring(brass, side * (55.55 + i * 2.3), 56.25, -87, 1.36, 0.102).rotation.set(0, half, 0);
   }
   cylinder(brass, 0, 57, -87, 0.42, 140).rotation.z = half;
-  plane(mat(0xffffff, 0.98, 0, texture('rug')), 0, floor + 0.09, -52, 81, 57, -half);
+  plane(mat(0xffffff, 0.98, 0, texture(images.rug)), 0, floor + 0.09, -52, 81, 57, -half);
   for (const side of [-1, 1])
     for (let i = 0; i < 90; i++) box(linen, side * 41, floor + 0.05, -80 + i * 0.63, 1.4, 0.05, 0.29);
 
@@ -740,7 +762,7 @@ function buildStudy(T, scene, invalidate) {
   seatShade.castShadow = false;
   shade(55, -27.8, -65, 53, 47, 0.94);
 
-  // Eight actual volumes. Only the top two shelves are occupied.
+  // The top two shelves hold the books and brass bookends.
   const shelf = new T.Group();
   scene.add(shelf);
   shelf.position.set(-71, 0, -45);
@@ -777,7 +799,7 @@ function buildStudy(T, scene, invalidate) {
       c.fillRect(0, 0, w, h);
     }
   });
-  const backing = mat(0x795e4c, 0.9, 0, texture('wood'));
+  const backing = mat(0x795e4c, 0.9, 0, woodMap);
   backing.aoMap = recess;
   const levels = [];
   for (let row = 5; row >= 2; row--) {
@@ -790,7 +812,7 @@ function buildStudy(T, scene, invalidate) {
   }
   bookBox(walnut, 0, 38.54, 0, 43, 1.36, 13.1, 0.23);
   bookBox(oak, 0, 37.88, 5.98, 42, 0.48, 1.15, 0.2);
-  shelveBooks({ T, shelf, levels, texture, mat, painted, box, mesh, curve, brass, walnut });
+  shelveBooks({ T, shelf, levels, texture, mat, painted, box, mesh, curve, brass, walnut, requestDraw });
 
   // Batch static geometry by material.
   function batch(parent, objects) {
@@ -840,9 +862,11 @@ function buildStudy(T, scene, invalidate) {
   const bounce = new T.PointLight(0xffdfb0, 0, 81, 2);
   bounce.position.set(-40, 33, -14);
   scene.add(sky, key, fill, windowLight, bounce);
-  function lighting(day) {
+  const landscapes = {};
+  function lighting(day, landscape) {
     bounce.intensity = day ? 1440 : 515;
-    snow.map = texture(day ? 'day' : 'night');
+    landscapes[day] ??= texture(landscape);
+    snow.map = landscapes[day];
     scene.environmentIntensity = day ? 0.185 : 0.048;
     sky.color.set(day ? 0xe9f4ff : 0x869ddc);
     sky.intensity = day ? 0.68 : 0.29;
@@ -856,7 +880,6 @@ function buildStudy(T, scene, invalidate) {
     glass.emissiveIntensity = day ? 0 : 1.22;
     lamp.intensity = day ? 0 : 570;
     glow.visible = !day;
-    invalidate();
   }
   return { lighting, deskChair };
 }

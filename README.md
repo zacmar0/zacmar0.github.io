@@ -8,13 +8,29 @@ Without JavaScript the page remains readable on a cream sheet. If WebGL 2
 fails, the page keeps its links and the camera controls use the day and night
 stills in `views/`. Orbit and zoom require a working 3D renderer.
 
+## Loading the study
+
+The first view is a small day or night render of Home. The live camera takes
+over at the same angle once the scene has rendered. On the web, only the wood,
+rug and current landscape load up front from `textures/`. The book covers load
+when their shelf enters the camera's view. Opening the site from disk or a
+failed image decode uses the original JPEGs in `textures.js`.
+
+To refresh the opening images after changing the room, camera or page, capture
+Home at 1× with the controls hidden in both Day and Night. Save WebP files in
+`views/` with the lighting prefix (`day-` or `night-`) and the corresponding
+size name. Use 1920×640 for `wide`, 918×1080 for `square` and 540×1440 for
+`portrait`. These aspect ratios match `homeFraming()` in `camera.js` and the
+center crop in `study.css`.
+
 ## Exploring the study
 
 - **Home** opens on a wide view of the desk and window. Select it again to restore the opening angle.
 - **Page** shows the readable homepage with working links. **Esc** returns here.
 - **Desk** frames the Underwood No. 5. Drag to orbit or use the arrow keys.
 - **Study** pulls back to the window. Drag horizontally to turn around and see the door.
-- **Books** frames the two rows of four on the upper shelves. Drag to change the angle.
+- **Books** frames the upper two shelves. The three volumes of *The Last Lion*
+  sit together on the second shelf. Drag to change the angle.
 - Scroll, pinch or use + and − to zoom. Shift-drag or slide two fingers to pan.
 - The sun menu offers **Local sun**, **Day** and **Night**. The latter two preview
   the lighting until the next reload.
@@ -47,8 +63,8 @@ give approximate sunrise and sunset, checked every 30 seconds and on tab return.
 
 ## Cover artwork
 
-The eight front covers are keyed by ISBN in `textures.js`. JPEGs are embedded
-as data URLs so WebGL can load them even when opened directly from disk. The
+The eleven front covers are keyed by ISBN in `textures/` and `textures.js`.
+JPEGs are embedded as data URLs so WebGL can load them directly from disk. The
 spines in `books.js` are original illustrations using the titles, authors and
 colors of those editions. Only the outermost front cover in each tightly packed
 row is visible from the side. Cover art belongs to its respective owners.
@@ -63,3 +79,6 @@ row is visible from the side. Cover art belongs to its respective owners.
 | The Remains of the Day | Kazuo Ishiguro | [9780679731726](https://images.penguinrandomhouse.com/cover/9780679731726) |
 | Titan | Ron Chernow | [9781400077304](https://images.penguinrandomhouse.com/cover/9781400077304) |
 | Architects of Fortune | Elaine S. Hochman | [9780880641210](https://pictures.abebooks.com/isbn/9780880641210-us.jpg) |
+| The Last Lion: Visions of Glory | William Manchester | [9780385313483](https://images.penguinrandomhouse.com/cover/9780385313483) |
+| The Last Lion: Alone | William Manchester | [9780385313315](https://images.penguinrandomhouse.com/cover/9780385313315) |
+| The Last Lion: Defender of the Realm | William Manchester and Paul Reid | [9780345548634](https://images.penguinrandomhouse.com/cover/9780345548634) |

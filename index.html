@@ -4,19 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Zachary Marinov</title>
-  <link rel="stylesheet" href="study.css?v=10">
-  <script defer src="vendor/three-study.min.js"></script>
-  <script defer src="underwood.js?v=10"></script>
-  <script defer src="textures.js?v=6"></script>
+  <link rel="stylesheet" href="study.css?v=11">
   <script defer src="zones.js"></script>
   <script defer src="daylight.js"></script>
+  <script defer src="study.js?v=12"></script>
+  <script defer src="camera.js?v=12"></script>
+  <script defer src="vendor/three-study.min.js"></script>
+  <script defer src="underwood.js?v=10"></script>
   <script defer src="mug.js?v=6"></script>
-  <script defer src="books.js?v=7"></script>
-  <script defer src="study.js?v=8"></script>
-  <script defer src="camera.js?v=10"></script>
+  <script defer src="books.js?v=12"></script>
 </head>
 <body>
-  <img id="preview" alt="" hidden>
+  <script>
+    // Leave the plain HTML readable if scripts are disabled or fail to load.
+    document.body.classList.add('starting');
+    document.addEventListener('DOMContentLoaded', () => document.body.classList.remove('starting'));
+  </script>
+  <img id="preview" alt="" fetchpriority="high" hidden>
   <canvas aria-hidden="true"></canvas>
   <main>
     <h1>Hey, I'm Zach Marinov</h1>

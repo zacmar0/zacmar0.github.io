@@ -1,5 +1,4 @@
 (() => {
-  const T = window.THREE;
   const canvas = document.querySelector('canvas');
   const page = document.querySelector('main');
   const views = document.querySelectorAll('[data-view]');
@@ -11,16 +10,44 @@
   let active = null;
   let selected = 'home';
 
-  function choose(name) {
+  // Each still is a wider or taller render of the same camera. Cropping it
+  // with object-fit: cover matches fit(62, 46.2) on the first live frame.
+  function homeFraming() {
+    const aspect = innerWidth / innerHeight;
+    if (aspect < 0.85) return { format: 'portrait', x: -3.24 };
+    if (aspect < 62 / 46.2) return { format: 'square', x: -6.24 };
+    return { format: 'wide', x: -9.24 };
+  }
+
+  function showStill() {
+    page.hidden = selected !== 'page';
+    preview.hidden = !page.hidden;
+    if (preview.hidden) return;
+    const prefix = 'views/' + (day ? 'day-' : 'night-');
+    const home = selected === 'home';
+    preview.classList.toggle('home', home);
+    const src = prefix + (home ? homeFraming().format + '.webp' : selected + '.jpg?v=12');
+    if (preview.getAttribute('src') !== src) preview.src = src;
+  }
+
+  preview.onerror = () => {
+    if (preview.src.endsWith('.webp')) {
+      preview.src = 'views/' + (day ? 'day' : 'night') + '-home.jpg?v=12';
+    }
+  };
+
+  function markView(name) {
     selected = name;
-    settings.open = false;
     for (const b of views) b.setAttribute('aria-pressed', String(b.dataset.view === name));
+  }
+
+  function choose(name) {
+    settings.open = false;
     if (active) {
       active.reset(name);
     } else {
-      page.hidden = name !== 'page';
-      preview.hidden = !page.hidden;
-      if (page.hidden) preview.src = 'views/' + (day ? 'day' : 'night') + '-' + name + '.jpg?v=10';
+      markView(name);
+      showStill();
       window.scrollTo(0, 0);
     }
   }
@@ -28,6 +55,7 @@
   function fallback(error) {
     if (error) console.warn('Using static study views', error);
     active = null;
+    body.classList.add('ready');
     body.classList.remove('live', 'rendered', 'exploring');
     page.removeAttribute('style');
     instructions.textContent = 'Showing still views because 3D is unavailable. Esc returns to the page.';
@@ -37,21 +65,51 @@
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') choose('page');
   });
-  body.classList.add('ready');
-  try {
-    followSun((value) => {
-      day = value;
-      if (active) active.light(day);
-      else if (!preview.hidden) choose(selected);
-    });
-    if (!T || !canvas.getContext('webgl2', { antialias: true })) return fallback();
-    canvas.addEventListener('webglcontextlost', () => fallback());
-    start();
-  } catch (error) {
-    fallback(error);
+  window.addEventListener('resize', () => {
+    if (!active && selected === 'home') showStill();
+  });
+  const skies = {};
+  const sky = (day) => (skies[day] ??= loadStudyImage(day ? 'day' : 'night'));
+
+  async function changeLighting(value) {
+    day = value;
+    if (!active) return showStill();
+    const image = await sky(value);
+    if (day === value) active?.light(value, image);
   }
 
-  function start() {
+  async function init() {
+    followSun((value) => changeLighting(value).catch(fallback));
+    markView(selected);
+
+    // Give the Home still first use of the connection. A missing or slow
+    // preview must never hold up the renderer once its scripts are ready.
+    const scripts = new Promise((resolve) => document.addEventListener('DOMContentLoaded', resolve));
+    await Promise.race([preview.decode().catch(() => {}), scripts]);
+    body.classList.add('ready');
+    // Let the browser paint before asking it to initialize the GPU.
+    await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+    const gl = canvas.getContext('webgl2', { antialias: true });
+    if (!gl) return fallback();
+    canvas.addEventListener('webglcontextlost', () => fallback());
+
+    // Decode the visible materials in parallel with the remaining scripts.
+    const [wood, rug] = await Promise.all([
+      loadStudyImage('wood'),
+      loadStudyImage('rug'),
+      sky(day),
+      scripts,
+      document.fonts.load('16px "Kingthings Trypewriter 2"').catch(() => {}),
+      document.fonts.load('32px "1942 Report"').catch(() => {}),
+    ]);
+    // The visitor may have changed lighting while the materials loaded.
+    const landscape = await sky(day);
+    if (!window.THREE || gl.isContextLost()) return fallback();
+    start(window.THREE, { wood, rug }, landscape);
+  }
+  init().catch(fallback);
+
+  function start(T, images, landscape) {
     const renderer = new T.WebGLRenderer({ canvas, antialias: true });
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
@@ -125,21 +183,28 @@
         right = edge(h),
         top = edge(w),
         bottom = edge(w);
+      // Reuse a tile of fine grain and sample the shading curves instead of
+      // evaluating two random numbers, exp and sin for every paper pixel.
+      const grain = Float32Array.from({ length: 256 * 256 }, () => (random() + random() - 1) * 11);
+      const edgeShade = Float32Array.from({ length: 256 }, (_, i) => 7 * Math.exp(-i / 32));
+      const ripple = Float32Array.from(
+        { length: w + Math.ceil((h * 3) / 11) },
+        (_, i) => 1.5 * Math.sin(i * 0.011),
+      );
       for (let y = 0; y < h; y++) {
         const fade = 85 * Math.exp((y - h) / 78) + (2 * y) / h;
+        const row = (y & 255) * 256;
+        const shift = Math.round((y * 3) / 11);
         for (let x = 0; x < w; x++) {
           const distance = Math.min(x - left[y], w - x - right[y], y - top[x], h - y - bottom[x]);
           const i = (y * w + x) * 4;
-          const tone =
-            (random() + random() - 1) * 11 -
-            fade -
-            7 * Math.exp(-distance / 8) +
-            1.5 * Math.sin(x * 0.011 + y * 0.003) -
-            (2 * x) / w;
+          if (distance <= 0) continue;
+          const shadow = distance < 64 ? edgeShade[Math.floor(distance * 4)] : 0;
+          const tone = grain[row + (x & 255)] - fade - shadow + ripple[x + shift] - (2 * x) / w;
           img.data[i] = 253 + tone;
           img.data[i + 1] = 250 + tone;
           img.data[i + 2] = 239 + tone;
-          img.data[i + 3] = distance > 0 ? 255 : 0;
+          img.data[i + 3] = 255;
         }
       }
       ctx.putImageData(img, 0, 0);
@@ -157,18 +222,17 @@
       poses,
       view = selected,
       frame = 0;
-    const study = buildStudy(T, scene, () => {
-      renderer.shadowMap.needsUpdate = true;
-      requestDraw();
-    });
+    const study = buildStudy(T, scene, images, requestDraw);
     // Lamplight fades across the sheet from the left.
     paper.geometry.setAttribute(
       'color',
       new T.Float32BufferAttribute(new Float32Array(position.count * 3).fill(1), 3),
     );
     paper.material.vertexColors = true;
-    function light(day) {
-      study.lighting(day);
+    function light(day, image) {
+      study.lighting(day, image);
+      renderer.shadowMap.needsUpdate = true;
+      requestDraw();
       const color = paper.geometry.attributes.color;
       const left = new T.Color(day ? 0xffffff : 0xffdfae);
       const right = new T.Color(day ? 0xffffff : 0xc6ac90);
@@ -183,16 +247,25 @@
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const clamp = T.MathUtils.clamp;
     active = { reset, light };
-    light(day);
+    light(day, landscape);
+    page.hidden = false;
     body.classList.add('live');
 
     function layout() {
       if (!body.classList.contains('live')) return;
+      const h = (paperWidth * page.offsetHeight) / page.offsetWidth;
+      const ratio = Math.min(2, devicePixelRatio, Math.sqrt(4000000 / (innerWidth * innerHeight)));
+      if (
+        width === innerWidth &&
+        height === innerHeight &&
+        paperHeight === h &&
+        renderer.getPixelRatio() === ratio
+      )
+        return;
       width = innerWidth;
       height = innerHeight;
-      renderer.setPixelRatio(Math.min(2, devicePixelRatio, Math.sqrt(4000000 / (width * height))));
+      renderer.setPixelRatio(ratio);
       renderer.setSize(width, height);
-      const h = (paperWidth * page.offsetHeight) / page.offsetWidth;
       if (paperHeight !== h) {
         paperHeight = h;
         shapeSheet(h);
@@ -200,6 +273,7 @@
         paper.material.map?.dispose();
         paper.material.map = stationery(h / paperWidth);
         paper.material.needsUpdate = true;
+        renderer.shadowMap.needsUpdate = true;
       }
       const clearance = width < 1100 ? 80 : 28;
       const scale = Math.min(
@@ -212,7 +286,7 @@
       poses = {
         // Match the wide opening shot. Keep the typewriter in frame on narrow screens.
         home: {
-          x: -9.24 + 6 * clamp((1.5 - width / height) / 0.8, 0, 1),
+          x: homeFraming().x,
           y: 12.85,
           z: -5.85,
           distance: 36,
@@ -239,9 +313,8 @@
           pitch: 0.487,
           zoom: fit(width < height ? 145 : 162, 133),
         },
-        books: { x: -71.15, y: 28, z: -30.7, distance: 37, yaw: 1.42, pitch: 0.03, zoom: fit(18, 24.8) },
+        books: { x: -70.97, y: 28, z: -31.9, distance: 37, yaw: 1.42, pitch: 0.03, zoom: fit(18, 24.8) },
       };
-      renderer.shadowMap.needsUpdate = true;
       reset(view, true);
     }
 
@@ -280,6 +353,7 @@
         );
         if (gl.isContextLost() || !(pixel[0] || pixel[1] || pixel[2]))
           throw new Error('Empty first frame');
+        preview.hidden = true;
         body.classList.add('rendered');
       }
 
@@ -302,7 +376,16 @@
         view !== 'books';
       page.style.visibility = visible ? 'visible' : 'hidden';
       if (visible) {
-        const column = (p, n) => p.map((v, i) => (v - a[i]) / n);
+        // Position the top-left corner separately. Keeping large screen offsets
+        // out of the perspective matrix prevents text drift in WebKit.
+        const left = a[0] / a[3];
+        const top = a[1] / a[3];
+        const column = (p, n) => [
+          (p[0] - left * p[3]) / n,
+          (p[1] - top * p[3]) / n,
+          0,
+          (p[3] - a[3]) / n,
+        ];
         const matrix = [
           ...column(b, page.offsetWidth),
           ...column(c, page.offsetHeight),
@@ -310,8 +393,13 @@
           0,
           1,
           0,
-          ...a,
+          0,
+          0,
+          0,
+          a[3],
         ];
+        page.style.left = left + 'px';
+        page.style.top = top + 'px';
         page.style.transform = 'matrix3d(' + matrix.map((x) => x / a[3]).join(',') + ')';
       }
     }
@@ -347,10 +435,9 @@
     }
 
     function mode(name) {
-      selected = name;
+      markView(name);
       view = name;
       body.classList.toggle('exploring', name !== 'page');
-      for (const b of views) b.setAttribute('aria-pressed', String(b.dataset.view === name));
     }
     function reset(name, instant = false) {
       mode(name);
