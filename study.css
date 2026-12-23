@@ -40,7 +40,7 @@ a { color: inherit; text-underline-offset: .16em; text-decoration-thickness: 1px
 a:hover { text-decoration-thickness: 2px; }
 
 canvas, .controls { display: none; }
-.live { overflow: hidden; }
+.projected { overflow: hidden; }
 .live canvas {
   display: block;
   position: fixed;
@@ -49,7 +49,7 @@ canvas, .controls { display: none; }
   cursor: grab;
 }
 .live canvas:active { cursor: grabbing; }
-.live main {
+.projected main {
   position: absolute;
   inset: 0 auto auto 0;
   width: 680px;
@@ -62,12 +62,12 @@ canvas, .controls { display: none; }
   transform-origin: 0 0;
   touch-action: none;
 }
-.live main p { margin: .42em 0; }
-.live main h1 { margin-bottom: .55em; }
-.live main h2 { margin-top: .7em; }
-.live main a { touch-action: manipulation; }
-.live.exploring main { pointer-events: none; user-select: none; }
-.live.exploring a { pointer-events: auto; }
+.projected main p { margin: .42em 0; }
+.projected main h1 { margin-bottom: .55em; }
+.projected main h2 { margin-top: .7em; }
+.projected main a { touch-action: manipulation; }
+.projected.exploring main { pointer-events: none; user-select: none; }
+.projected.exploring a { pointer-events: auto; }
 body.ready .controls {
   position: fixed;
   bottom: max(16px, env(safe-area-inset-bottom));
@@ -121,10 +121,9 @@ summary::-webkit-details-marker { display:none; }
   button, summary { padding: .7em clamp(4px, 5vw - 9px, .85em); }
 }
 
-/* Keep the Home still in place until the canvas and projected text are ready together. */
-.starting:not(.ready) main { display: none; }
-.live:not(.rendered) canvas,
-.live:not(.rendered) main { visibility: hidden; }
+/* Home uses the same HTML on the preview and the live sheet. */
+.starting:not(.ready):not(.projected) main { display: none; }
+.live:not(.rendered) canvas { visibility: hidden; }
 .ready:not(.live) { background: #29211a; padding-bottom: 68px; }
 #preview:not([hidden]) {
   display: block;

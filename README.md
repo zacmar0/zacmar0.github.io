@@ -10,14 +10,16 @@ stills in `views/`. Orbit and zoom require a working 3D renderer.
 
 ## Loading the study
 
-The first view is a small day or night render of Home. The live camera takes
-over at the same angle once the scene has rendered. On the web, only the wood,
+Home starts with a small day or night render of the room. The browser places
+live HTML on the blank sheet as soon as the image loads. The 3D camera uses
+the same projection when it takes over. On the web, only the wood,
 rug and current landscape load up front from `textures/`. The book covers load
 when their shelf enters the camera's view. Opening the site from disk or a
 failed image decode uses the original JPEGs in `textures.js`.
 
-To refresh the opening images after changing the room, camera or page, capture
-Home at 1× with the controls hidden in both Day and Night. Save WebP files in
+To refresh the opening images after changing the room or camera, capture
+Home at 1× in both Day and Night. Apply `main, nav { visibility: hidden !important; }`
+for the capture so the sheet stays blank and retains its dimensions. Save WebP files in
 `views/` with the lighting prefix (`day-` or `night-`) and the corresponding
 size name. Use 1920×640 for `wide`, 918×1080 for `square` and 540×1440 for
 `portrait`. These aspect ratios match `homeFraming()` in `camera.js` and the

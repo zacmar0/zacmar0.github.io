@@ -10,6 +10,12 @@
   let active = null;
   let selected = 'home';
 
+  const feed = { y: 6.89, z: -3.91, radius: 0.815, tilt: 0.34 };
+  const paperWidth = 8.5;
+  const wrap = 0.76;
+  const degrees = 180 / Math.PI;
+  const homeImageSuffix = '.webp?v=13';
+
   // Each still is a wider or taller render of the same camera. Cropping it
   // with object-fit: cover matches fit(62, 46.2) on the first live frame.
   function homeFraming() {
@@ -19,19 +25,99 @@
     return { format: 'wide', x: -9.24 };
   }
 
+  function homePose() {
+    return {
+      x: homeFraming().x,
+      y: 12.85,
+      z: -5.85,
+      distance: 36,
+      yaw: -0.112,
+      pitch: 0.3614,
+      zoom: Math.min(innerWidth / 62, innerHeight / 46.2),
+    };
+  }
+
+  // Project the same HTML onto both the still and the WebGL sheet. Keep
+  // translation outside the perspective matrix to avoid text drift in WebKit.
+  function projectPage(viewMatrix, focal, h) {
+    const plane = viewMatrix
+      .translate(0, feed.y, feed.z)
+      .rotate(-feed.tilt * degrees, 0, 0)
+      .translate(-paperWidth / 2, h - wrap, feed.radius);
+    const a = plane.transformPoint({ x: 0, y: 0 });
+    const b = plane.transformPoint({ x: paperWidth, y: 0 });
+    const c = plane.transformPoint({ x: 0, y: -h });
+    if (Math.max(a.z, b.z, c.z) >= 0) {
+      page.style.visibility = 'hidden';
+      return;
+    }
+    const left = (-focal * a.x) / a.z;
+    const top = (focal * a.y) / a.z;
+    const w = page.offsetWidth;
+    const height = page.offsetHeight;
+    page.style.visibility = 'visible';
+    page.style.left = innerWidth / 2 + left + 'px';
+    page.style.top = innerHeight / 2 + top + 'px';
+
+    // Looking straight at the page needs no perspective or 3D layer.
+    if (Math.abs(a.z - b.z) < 1e-6 && Math.abs(a.z - c.z) < 1e-6) {
+      const scale = (-focal * paperWidth) / (a.z * w);
+      page.style.transform = 'scale(' + scale + ')';
+      return;
+    }
+    const column = (p, n) => [
+      (focal * p.x + left * p.z) / n,
+      (-focal * p.y + top * p.z) / n,
+      0,
+      (a.z - p.z) / n,
+    ];
+    const matrix = [
+      ...column(b, w),
+      ...column(c, height),
+      0, 0, 1, 0,
+      0, 0, 0, -a.z,
+    ];
+    page.style.transform = 'matrix3d(' + matrix.map((x) => x / -a.z).join(',') + ')';
+  }
+
+  function showPreviewText() {
+    if (active) return;
+    const home =
+      selected === 'home' &&
+      preview.complete &&
+      preview.naturalWidth > 0 &&
+      preview.src.endsWith(homeImageSuffix);
+    body.classList.toggle('projected', home);
+    page.hidden = selected !== 'page' && !home;
+    if (!home) {
+      page.removeAttribute('style');
+      return;
+    }
+    // The Home still shows a Letter sheet. Its camera is fixed, so we can
+    // reproduce the view matrix before Three.js or any textures have loaded.
+    const { x, y, z, distance, yaw, pitch, zoom } = homePose();
+    const view = new DOMMatrix()
+      .translate(0, 0, -distance)
+      .rotate(pitch * degrees, 0, 0)
+      .rotate(0, -yaw * degrees, 0)
+      .translate(-x, -y, -z);
+    projectPage(view, distance * zoom, 11);
+  }
+
   function showStill() {
-    page.hidden = selected !== 'page';
-    preview.hidden = !page.hidden;
-    if (preview.hidden) return;
+    preview.hidden = selected === 'page';
+    if (preview.hidden) return showPreviewText();
     const prefix = 'views/' + (day ? 'day-' : 'night-');
     const home = selected === 'home';
     preview.classList.toggle('home', home);
-    const src = prefix + (home ? homeFraming().format + '.webp' : selected + '.jpg?v=12');
+    const src = prefix + (home ? homeFraming().format + homeImageSuffix : selected + '.jpg?v=12');
     if (preview.getAttribute('src') !== src) preview.src = src;
+    showPreviewText();
   }
 
+  preview.onload = showPreviewText;
   preview.onerror = () => {
-    if (preview.src.endsWith('.webp')) {
+    if (preview.src.endsWith(homeImageSuffix)) {
       preview.src = 'views/' + (day ? 'day' : 'night') + '-home.jpg?v=12';
     }
   };
@@ -81,6 +167,11 @@
   async function init() {
     followSun((value) => changeLighting(value).catch(fallback));
     markView(selected);
+    const fonts = Promise.allSettled([
+      document.fonts.load('16px "Kingthings Trypewriter 2"'),
+      document.fonts.load('32px "1942 Report"'),
+    ]);
+    fonts.then(showPreviewText);
 
     // Give the Home still first use of the connection. A missing or slow
     // preview must never hold up the renderer once its scripts are ready.
@@ -99,8 +190,7 @@
       loadStudyImage('rug'),
       sky(day),
       scripts,
-      document.fonts.load('16px "Kingthings Trypewriter 2"').catch(() => {}),
-      document.fonts.load('32px "1942 Report"').catch(() => {}),
+      fonts,
     ]);
     // The visitor may have changed lighting while the materials loaded.
     const landscape = await sky(day);
@@ -123,12 +213,9 @@
     pmrem.dispose();
     studio.dispose();
 
-    const feed = { y: 6.89, z: -3.91, radius: 0.815, tilt: 0.34 };
     scene.add(buildUnderwood(T, feed));
 
     // The DOM and the textured mesh share the same perspective transform.
-    const paperWidth = 8.5,
-      wrap = 0.76;
     const { tilt, radius } = feed;
     const up = new T.Vector3(0, Math.cos(tilt), -Math.sin(tilt));
     const normal = new T.Vector3(0, Math.sin(tilt), Math.cos(tilt));
@@ -248,8 +335,9 @@
     const clamp = T.MathUtils.clamp;
     active = { reset, light };
     light(day, landscape);
+    if (!body.classList.contains('projected')) page.style.visibility = 'hidden';
     page.hidden = false;
-    body.classList.add('live');
+    body.classList.add('live', 'projected');
 
     function layout() {
       if (!body.classList.contains('live')) return;
@@ -284,16 +372,7 @@
       const fit = (w, h) => Math.min(width / w, height / h);
       const middle = origin.y + h * up.y * 0.5;
       poses = {
-        // Match the wide opening shot. Keep the typewriter in frame on narrow screens.
-        home: {
-          x: homeFraming().x,
-          y: 12.85,
-          z: -5.85,
-          distance: 36,
-          yaw: -0.112,
-          pitch: 0.3614,
-          zoom: fit(62, 46.2),
-        },
+        home: homePose(),
         page: { ...focus, distance: 32, yaw: 0, pitch: tilt, zoom: scale },
         desk: {
           x: 0,
@@ -357,65 +436,29 @@
         body.classList.add('rendered');
       }
 
-      // Transform the top-left, right and down basis into homogeneous screen
-      // coordinates. Keep W so the browser does the same perspective division.
-      function clip(v) {
-        const p = new T.Vector4(v.x, v.y, v.z, 1)
-          .applyMatrix4(camera.matrixWorldInverse)
-          .applyMatrix4(camera.projectionMatrix);
-        return [((p.w + p.x) * width) / 2, ((p.w - p.y) * height) / 2, 0, p.w];
-      }
-      const corner = origin.clone().addScaledVector(up, paperHeight);
-      corner.x = -paperWidth / 2;
-      const a = clip(corner);
-      const b = clip(corner.clone().add(new T.Vector3(paperWidth, 0, 0)));
-      const c = clip(corner.addScaledVector(up, -paperHeight));
-      const visible =
-        normal.dot(camera.position.clone().sub(origin)) > 0.2 &&
-        Math.min(a[3], b[3], c[3]) > 0 &&
-        view !== 'books';
-      page.style.visibility = visible ? 'visible' : 'hidden';
-      if (visible) {
-        // Position the top-left corner separately. Keeping large screen offsets
-        // out of the perspective matrix prevents text drift in WebKit.
-        const left = a[0] / a[3];
-        const top = a[1] / a[3];
-        const column = (p, n) => [
-          (p[0] - left * p[3]) / n,
-          (p[1] - top * p[3]) / n,
-          0,
-          (p[3] - a[3]) / n,
-        ];
-        const matrix = [
-          ...column(b, page.offsetWidth),
-          ...column(c, page.offsetHeight),
-          0,
-          0,
-          1,
-          0,
-          0,
-          0,
-          0,
-          a[3],
-        ];
-        page.style.left = left + 'px';
-        page.style.top = top + 'px';
-        page.style.transform = 'matrix3d(' + matrix.map((x) => x / a[3]).join(',') + ')';
+      if (view === 'books' || normal.dot(camera.position.clone().sub(origin)) <= 0.2) {
+        page.style.visibility = 'hidden';
+      } else {
+        projectPage(new DOMMatrix(camera.matrixWorldInverse.elements), distance * zoom, paperHeight);
       }
     }
 
     // Render on demand, including a short ease when switching views.
     let lastFrame = 0;
+    let pageDeadline = 0;
     function animate(time) {
       const elapsed = lastFrame ? time - lastFrame : 16;
       lastFrame = time;
-      const ease = 1 - Math.exp(-elapsed / 84);
+      // Stop moving the type at subpixel distances once the reading view lands.
+      const reading = view === 'page';
+      const snap = reduced.matches || (reading && time >= pageDeadline);
+      const ease = 1 - Math.exp(-elapsed / (reading ? 34 : 84));
       frame = 0;
       if (!body.classList.contains('live')) return;
       let pending = false;
       for (const key in goal) {
         const d = goal[key] - current[key];
-        if (reduced.matches || Math.abs(d) < 0.0002) current[key] = goal[key];
+        if (snap || Math.abs(d) < 0.0002) current[key] = goal[key];
         else {
           current[key] += d * ease;
           pending = true;
@@ -441,6 +484,7 @@
     }
     function reset(name, instant = false) {
       mode(name);
+      if (name === 'page') pageDeadline = performance.now() + 210;
       current.yaw = Math.atan2(Math.sin(current.yaw), Math.cos(current.yaw));
       Object.assign(goal, poses[name]);
       if (instant) Object.assign(current, goal);
